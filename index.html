@@ -182,24 +182,23 @@ tailwind.config = {
           </div>
         </div>
 
-        <div class="bg-panel2 border-2 border-emerald-500/60 rounded-xl px-2.5 py-2 flex flex-col justify-center flex-[1.2] min-h-0">
-          <div class="flex items-center justify-between gap-1">
-            <p class="text-sm font-black text-emerald-400 tracking-wide"><i class="fa-solid fa-circle-check mr-1"></i>良品数</p>
-            <p class="text-[10px] text-slate-500 leading-tight" id="good-unit-note">NGを除いた数（個）</p>
+        <!-- 良品数（A案：入力を主役にして、補足は1行にまとめる） -->
+        <div class="bg-panel2 border-2 border-emerald-500/60 rounded-xl px-3 py-2 flex flex-col justify-between flex-[1.2] min-h-0" id="good-card">
+          <div class="flex items-baseline justify-between gap-1">
+            <p class="text-[15px] font-black text-emerald-400 whitespace-nowrap"><i class="fa-solid fa-circle-check mr-1.5 text-xs"></i>良品数</p>
+            <span class="text-[11px] font-bold text-slate-400 truncate" id="good-unit-note">NGを除く</span>
           </div>
-          <div class="flex items-center gap-1.5">
-            <input type="number" id="good-count" value="0" min="0" class="field flex-1 min-w-0 py-1 px-2 font-mono text-3xl text-center font-black text-emerald-300" oninput="onGoodCountInput()">
-            <div class="text-[11px] text-slate-400 font-bold whitespace-nowrap leading-tight text-right">
-              目標 <span id="target-val" class="font-mono text-white font-black">1,200</span><br>
-              目安 <span id="total-count" class="font-mono text-slate-300">0</span>
-            </div>
-          </div>
-          <p id="good-total-line" class="text-[10px] text-slate-500 mt-0.5 leading-tight">総生産数 <span id="total-production" class="font-mono text-white font-bold">0</span>（良品＋不良）</p>
+          <input type="number" id="good-count" value="0" min="0" class="field w-full py-0.5 px-2 font-mono text-[34px] leading-none text-center font-black text-emerald-300" oninput="onGoodCountInput()">
+          <p id="good-total-line" class="text-[11px] font-bold text-slate-400 text-center leading-tight">
+            総生産数 <span id="total-production" class="font-mono text-white">0</span>　不良 <span id="good-defect-mirror" class="font-mono text-rose-300">0</span>
+          </p>
+          <!-- 目標・目安はこのカードには出さないが、計算で使うため値だけ保持する -->
+          <span id="target-val" class="hidden">1,200</span><span id="total-count" class="hidden">0</span>
         </div>
 
         <div class="bg-panel2 border border-rose-500/40 rounded-xl px-2.5 py-2 flex items-center gap-1.5 flex-1 min-h-0 defect-card">
-          <div class="shrink-0 w-[58px]">
-            <p class="text-sm font-black text-rose-300 flex items-center gap-1"><i class="fa-solid fa-ban text-xs"></i>不良数</p>
+          <div class="shrink-0 w-[68px]">
+            <p class="text-sm font-black text-rose-300 flex items-center gap-1 whitespace-nowrap"><i class="fa-solid fa-ban text-[10px]"></i>不良数</p>
             <p id="defect-breakdown" class="text-[9px] text-slate-500 font-bold leading-tight"></p>
           </div>
           <button type="button" onclick="adjustDefect(-1)" class="h-11 w-11 shrink-0 rounded-xl bg-black/50 border border-line text-slate-200 text-xl font-black active:scale-90 transition-all" aria-label="不良数を減らす"><i class="fa-solid fa-minus"></i></button>

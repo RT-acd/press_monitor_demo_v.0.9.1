@@ -70,6 +70,9 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   /* 右列（目標数・良品数・不良数）を詰めて、作業員欄と重ならないようにする */
   .right-col > div { padding-top: 4px !important; padding-bottom: 4px !important; }
   .right-col .h-11 { height: 38px !important; width: 38px !important; }
+  #good-card .text-\[15px\] { font-size: 13px !important; }
+  #good-count { font-size: 28px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+  #good-total-line { font-size: 10px !important; }
 }
 
 @media (max-height: 700px) {
@@ -82,17 +85,20 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   #status-ov-icon { font-size: 32px !important; }
   .right-col > div { padding-top: 2px !important; padding-bottom: 2px !important; gap: 4px !important; }
   .right-col .h-11 { height: 34px !important; width: 34px !important; font-size: 15px !important; }
-  .right-col .text-3xl { font-size: 24px !important; }
-  .right-col input { padding-top: 2px !important; padding-bottom: 2px !important; }
+  #good-card .text-\[15px\] { font-size: 12px !important; }
+  #good-count { font-size: 24px !important; }
+  .right-col input { padding-top: 0 !important; padding-bottom: 0 !important; }
   .right-col .text-sm { font-size: 12px !important; }
-  #good-unit-note { font-size: 9px !important; }
+  #good-unit-note { font-size: 10px !important; }
   #good-total-line { font-size: 9px !important; margin-top: 0 !important; }
   .op-block input { padding-top: 2px !important; padding-bottom: 2px !important; font-size: 13px !important; }
 }
 
 @media (max-height: 680px) {
   .right-col .text-sm { font-size: 11px !important; }
-  .right-col .text-3xl { font-size: 21px !important; }
+  #good-card .text-\[15px\] { font-size: 11px !important; }
+  #good-count { font-size: 21px !important; }
+  #good-total-line { font-size: 9px !important; }
   .right-col .text-xl { font-size: 17px !important; }
   .op-block input { font-size: 12px !important; }
 }
@@ -100,9 +106,11 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 @media (max-height: 640px) {
   .btn-row { height: 58px !important; }
   .right-col .h-11 { height: 30px !important; width: 30px !important; }
-  .right-col .text-3xl { font-size: 20px !important; }
+  #good-card .text-\[15px\] { font-size: 10px !important; }
+  #good-count { font-size: 18px !important; }
+  #good-total-line { font-size: 8px !important; }
   .right-col .text-xl { font-size: 16px !important; }
-  #good-unit-note, .right-col .text-\[10px\] { display: none !important; }
+  #good-unit-note { display: none !important; }
   #status-ov-name { font-size: 42px !important; }
   #status-ov-time { font-size: 24px !important; }
 }

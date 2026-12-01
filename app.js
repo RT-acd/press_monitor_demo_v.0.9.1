@@ -1014,10 +1014,11 @@ function updateProductionUI() {
     totalProductionEl.innerText = (state.goodCount + state.defectCount).toLocaleString();
   }
   if (goodUnitNoteEl) {
-    goodUnitNoteEl.innerText = state.setSize >= 2
-      ? 'NGを除いた数（左右1セットで1）'
-      : 'NGを除いた数（個）';
+    goodUnitNoteEl.innerText = state.setSize >= 2 ? 'NGを除く（左右1セットで1）' : 'NGを除く';
   }
+  // 良品数カードの中に不良数も並べて、総生産数との関係が一目で分かるようにする
+  const defectMirror = document.getElementById('good-defect-mirror');
+  if (defectMirror) defectMirror.innerText = state.defectCount.toLocaleString();
 }
 
 function adjustDefect(delta) {
