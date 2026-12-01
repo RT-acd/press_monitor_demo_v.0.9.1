@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PRESS MONITOR — 管理者レポート</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Noto+Sans+JP:wght@500;700;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="style.css">
+
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Noto Sans JP', 'Inter', 'sans-serif'],
+        mono: ['JetBrains Mono', 'monospace'],
+      },
+      colors: {
+        ink: '#f5f6f8', panel: '#f1f3f6', panel2: '#ffffff', line: '#e3e6ec',
+        amber: { 450: '#d97706' }
+      }
+    }
+  }
+}
+</script>
+<style>
+  /* style.css は iPad アプリ用（画面固定・暗い配色）のため、このページでは上書きする */
+  html, body { background: #f5f6f8; height: auto; width: auto; overflow-y: auto; }
+  body { -webkit-user-select: text; user-select: text; }
+  * { -webkit-tap-highlight-color: transparent; }
+
+  .field { background: #fff; border: 1.5px solid #dfe3ea; color: #1b2430; border-radius: 10px; }
+  .field:focus { outline: none; border-color: #059669; }
+  .row-hover:hover { background: #f7f8fa; }
+
+  .seg { border: 1.5px solid #dfe3ea; background: #fff; color: #5b6878; transition: all .15s ease; }
+  .seg:hover { background: #f3f5f8; }
+  .seg.on { border-color: #059669; background: #ecfdf5; color: #065f46; font-weight: 800; }
+  .kpi { background: #fff; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* アイコンはこのファイル内のSVGを使う（外部の読み込みに依存しない） */
+  .ic { width: 1em; height: 1em; display: inline-block; vertical-align: -.125em;
+        stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+
+<body class="bg-ink text-slate-800 font-sans min-h-screen p-3 sm:p-5">
+
+<!-- アイコンの定義（画面には表示されない） -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-chart-line" viewBox="0 0 24 24"><path d="M3 3v18h18"/><polyline points="7,14 11,9 15,12 20,6"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><polyline points="20,4 20,9 15,9"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-3L14 9V3"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6.5 19a4.5 4.5 0 0 1 .3-9 6 6 0 0 1 11.4 1.6A3.9 3.9 0 0 1 17.5 19z"/></symbol>
+  <symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M6.8 18v-7M12 18V7M17.2 18v-5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 16,14"/></symbol>
+  <symbol id="i-gears" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><circle cx="16.5" cy="16" r="2.6"/><path d="M9 3.2v1.4M9 13.4v1.4M3.2 9h1.4M13.4 9h1.4"/></symbol>
+  <symbol id="i-triangle-exclamation" viewBox="0 0 24 24"><path d="M12 4 2.8 20h18.4z"/><path d="M12 10v4M12 17.2v.1"/></symbol>
+  <symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="8,12.2 11,15 16,9.4"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+</svg>
+
+<div class="max-w-[1400px] mx-auto flex flex-col gap-3">
+
+  <!-- ===== ヘッダー ===== -->
+  <header class="flex justify-between items-center flex-wrap gap-2 border-b border-line pb-3">
+    <div class="flex items-center gap-2.5">
+      <div class="bg-emerald-100 p-2 rounded-xl text-emerald-600"><svg class="ic text-lg"><use href="#i-chart-line"/></svg></div>
+      <div>
+        <h1 class="text-base sm:text-lg font-black text-slate-900">PRESS MONITOR — 管理者レポート</h1>
+        <p class="text-[10px] sm:text-[11px] text-slate-500 font-bold">現場iPadに記録されたデータを集計して表示します（このページのURLは第三者に共有しないでください）</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="last-updated" class="text-[10px] text-slate-500 font-bold whitespace-nowrap">最終更新 --:--</span>
+      <button onclick="reload(true)" class="bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-600 px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 active:scale-95 transition-all">
+        <svg class="ic text-[11px]"><use href="#i-rotate"/></svg><span>今すぐ更新</span>
+      </button>
+      <button onclick="toggleSettings()" class="bg-panel border border-line hover:bg-slate-100 text-slate-700 w-8 h-8 rounded-lg text-xs" title="クラウド接続設定"><svg class="ic "><use href="#i-gear"/></svg></button>
+    </div>
+  </header>
+
+  <!-- ===== サンプル表示中の案内 ===== -->
+  <div id="demo-banner" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-[11px] text-amber-800 flex items-center gap-2">
+    <svg class="ic "><use href="#i-flask"/></svg>
+    <span><b class="font-black">サンプル表示中です。</b>実際の数字ではありません。歯車アイコンからクラウド接続設定（Web App URL）を入力すると、実データに切り替わります。</span>
+  </div>
+
+  <!-- ===== クラウド接続設定（通常は閉じている） ===== -->
+  <section id="settings-box" class="hidden bg-panel2 border border-line rounded-2xl p-3">
+    <h2 class="text-xs font-black text-emerald-600 mb-2 flex items-center gap-2"><svg class="ic "><use href="#i-cloud"/></svg>クラウド接続設定</h2>
+    <div class="flex gap-2 items-center flex-wrap">
+      <input type="text" id="gas-url" placeholder="https://script.google.com/macros/s/xxxx/exec" class="field flex-1 min-w-[260px] p-2 text-xs font-mono">
+      <button onclick="saveUrlAndReload()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap">保存して取得</button>
+      <button onclick="useDemo()" class="bg-panel border border-line hover:bg-slate-100 text-slate-700 px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap">サンプルを表示</button>
+    </div>
+    <p id="conn-result" class="text-[11px] text-slate-500 mt-1.5">iPadアプリの設定画面と同じURLを入力してください。</p>
+  </section>
+
+  <!-- ===== 操作バー（表示単位・期間・設備） ===== -->
+  <section class="bg-panel2 border border-line rounded-2xl p-2.5 flex items-center gap-x-5 gap-y-2 flex-wrap">
+    <div class="flex items-center gap-2">
+      <span class="text-[11px] text-slate-500 font-bold">表示単位</span>
+      <div class="flex gap-1" id="unit-group">
+        <button data-unit="day"   onclick="setUnit('day')"   class="seg on px-3 py-1 rounded-lg text-xs">日</button>
+        <button data-unit="week"  onclick="setUnit('week')"  class="seg px-3 py-1 rounded-lg text-xs">週</button>
+        <button data-unit="month" onclick="setUnit('month')" class="seg px-3 py-1 rounded-lg text-xs">月</button>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <span class="text-[11px] text-slate-500 font-bold">期間</span>
+      <div class="flex gap-1 flex-wrap" id="range-group">
+        <button data-range="today"     onclick="setRange('today')"     class="seg px-3 py-1 rounded-lg text-xs">今日</button>
+        <button data-range="thisWeek"  onclick="setRange('thisWeek')"  class="seg px-3 py-1 rounded-lg text-xs">今週</button>
+        <button data-range="thisMonth" onclick="setRange('thisMonth')" class="seg on px-3 py-1 rounded-lg text-xs">今月</button>
+        <button data-range="lastMonth" onclick="setRange('lastMonth')" class="seg px-3 py-1 rounded-lg text-xs">先月</button>
+        <button data-range="custom"    onclick="setRange('custom')"    class="seg px-3 py-1 rounded-lg text-xs">期間を指定</button>
+      </div>
+      <div id="custom-range" class="hidden items-center gap-1.5">
+        <input type="date" id="date-from" onchange="onCustomDate()" class="field p-1.5 text-xs">
+        <span class="text-slate-500 text-xs">〜</span>
+        <input type="date" id="date-to" onchange="onCustomDate()" class="field p-1.5 text-xs">
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <span class="text-[11px] text-slate-500 font-bold">設備</span>
+      <select id="equipment-select" onchange="onEquipmentChange()" class="field px-2 py-1 text-xs"></select>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <span class="text-[11px] text-slate-500 font-bold">品番</span>
+      <input type="text" id="part-input" list="part-list" placeholder="全品番" autocomplete="off"
+             oninput="onPartInput()" class="field px-2 py-1 text-xs w-[150px]">
+      <datalist id="part-list"></datalist>
+      <button id="part-clear" onclick="clearPart()" class="hidden text-[11px] text-slate-500 font-bold px-1">解除</button>
+    </div>
+
+    <span id="range-label" class="text-[11px] text-slate-500 font-mono ml-auto"></span>
+  </section>
+
+  <!-- ===== 主要指標カード ===== -->
+  <section class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3" id="kpi-row"></section>
+
+  <!-- ===== 補助指標 ===== -->
+  <section class="grid grid-cols-3 gap-3" id="sub-row"></section>
+  <p id="part-note" class="hidden text-[11px] text-amber-800 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2"></p>
+
+  <!-- ===== 推移グラフ ＋ 時間の内訳 ===== -->
+  <section class="grid grid-cols-1 lg:grid-cols-5 gap-3">
+    <div class="lg:col-span-3 bg-panel2 border border-line rounded-2xl p-3">
+      <h2 class="text-xs font-black text-slate-800 mb-2 flex items-center gap-2"><svg class="ic text-emerald-600"><use href="#i-chart-column"/></svg>推移<span id="trend-unit-label" class="text-slate-500 font-bold"></span></h2>
+      <div class="h-[240px]"><canvas id="trend-chart"></canvas></div>
+    </div>
+    <div class="lg:col-span-2 bg-panel2 border border-line rounded-2xl p-3">
+      <h2 class="text-xs font-black text-slate-800 mb-2 flex items-center gap-2"><svg class="ic text-emerald-600"><use href="#i-clock"/></svg>時間の内訳</h2>
+      <div class="h-[160px]"><canvas id="breakdown-chart"></canvas></div>
+      <div id="breakdown-legend" class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[10px]"></div>
+    </div>
+  </section>
+
+  <!-- ===== 設備別の比較 ＋ 気になる点 ===== -->
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+    <div class="bg-panel2 border border-line rounded-2xl p-3">
+      <h2 class="text-xs font-black text-slate-800 mb-2 flex items-center gap-2"><svg class="ic text-emerald-600"><use href="#i-gears"/></svg>設備別の比較</h2>
+      <div class="overflow-auto rounded-lg border border-line">
+        <table class="w-full text-left text-[11px] border-collapse">
+          <thead>
+            <tr class="bg-panel text-slate-500 border-b border-line">
+              <th class="p-2 font-bold">設備</th>
+              <th class="p-2 font-bold text-right">生産数</th>
+              <th class="p-2 font-bold text-right">時間あたり</th>
+              <th class="p-2 font-bold text-right">実績SPM</th>
+              <th class="p-2 font-bold text-right">良品率</th>
+              <th class="p-2 font-bold text-right">時間稼働率</th>
+              <th class="p-2 font-bold text-right">OEE</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line" id="equipment-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-panel2 border border-line rounded-2xl p-3">
+      <h2 class="text-xs font-black text-slate-800 mb-2 flex items-center gap-2"><svg class="ic text-amber-600"><use href="#i-triangle-exclamation"/></svg>気になる点</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <p id="reason-title" class="text-[10px] text-slate-500 font-bold mb-1.5">異常停止の理由（上位3件）</p>
+          <div id="top-reasons" class="flex flex-col gap-1.5"></div>
+        </div>
+        <div>
+          <p class="text-[10px] text-slate-500 font-bold mb-1.5">不良数の多い品番（上位3件）</p>
+          <div id="top-parts" class="flex flex-col gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p class="text-[10px] text-slate-400 text-center leading-relaxed pb-4">
+    集計はスプレッドシート側で1時間ごとに更新されます。「今すぐ更新」を押すと、その時点の集計を取り直します。<br>
+    始業・終業が記録されていない日は、最初の製造開始〜最後の製造終了を就業時間とみなして計算し、<span class="text-amber-600">推定</span>と表示します。
+  </p>
+</div>
+
+<script src="config.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>

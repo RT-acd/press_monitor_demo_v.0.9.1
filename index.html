@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PRESS MONITOR — 性能稼働率管理</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Noto+Sans+JP:wght@500;700;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="style.css">
+
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Noto Sans JP', 'Inter', 'sans-serif'],
+        mono: ['JetBrains Mono', 'monospace'],
+      },
+      colors: {
+        ink: '#0a0e14',
+        panel: '#121824',
+        panel2: '#1a2233',
+        line: '#26314a',
+        amber: { 450: '#f2a93c' }
+      }
+    }
+  }
+}
+</script>
+</head>
+
+<body class="bg-ink text-slate-100 flex items-center justify-center p-2">
+
+<div class="w-full h-full bg-panel border border-line rounded-[22px] shadow-2xl p-3 flex flex-col gap-2.5 relative overflow-hidden">
+
+  <!-- ===== ヘッダー ===== -->
+  <header class="flex justify-between items-center gap-2 border-b border-line pb-2 shrink-0">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="bg-emerald-500/15 p-2 rounded-xl text-emerald-400"><i class="fa-solid fa-gauge-high text-lg"></i></div>
+      <div class="shrink-0">
+        <h1 class="hidden xl:block text-[15px] sm:text-base font-black text-white tracking-wide leading-none whitespace-nowrap">PRESS MONITOR</h1>
+        <p class="hidden xl:block text-[9px] text-slate-500 font-bold tracking-widest mt-0.5 whitespace-nowrap">性能稼働率管理システム</p>
+      </div>
+      <div class="bg-black/30 border border-line rounded-xl px-2 py-1 flex items-center gap-1.5 ml-1" title="設備の切り替え（製造中は変更できません）">
+        <i class="fa-solid fa-gears text-emerald-400 text-[11px]"></i>
+        <select id="equipment-select-monitor" class="bg-transparent border-none text-emerald-400 font-black text-xs sm:text-sm max-w-[150px] truncate"></select>
+      </div>
+      <div id="session-box" class="bg-black/30 border border-line rounded-xl pl-2 pr-1 py-1 flex items-center gap-1.5">
+        <button id="session-label" onclick="openSessionEditModal()" class="hidden items-center gap-1 text-[11px] font-black text-amber-300 font-mono whitespace-nowrap active:scale-95">
+          <i class="fa-solid fa-user-clock text-[10px]"></i><span id="session-label-text"></span>
+        </button>
+        <button id="session-btn" onclick="onSessionButton()"></button>
+      </div>
+      <button id="next-break-chip" onclick="openSessionEditModal()" class="hidden bg-black/30 border border-line rounded-xl px-2 py-1 items-center gap-1 text-[11px] font-black text-slate-300 whitespace-nowrap active:scale-95 shrink-0" title="勤務区分を変更すると休憩時間も変わります">
+        <i class="fa-solid fa-mug-hot text-[10px] text-sky-300"></i><span id="next-break-text"></span>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2.5 bg-black/30 px-3.5 py-1.5 rounded-2xl border border-line">
+      <div class="status-chip st-IDLE" id="status-chip">待機中</div>
+      <div id="live-time" class="text-slate-400 text-xs sm:text-sm font-mono font-bold">--:--:--</div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div class="bg-black/40 p-1 rounded-xl border border-line flex gap-1">
+        <button id="tab-dashboard" onclick="switchView('dashboard')" class="px-3 py-1.5 text-[11px] font-bold rounded-lg transition-all text-white bg-panel2">
+          <i class="fa-solid fa-gauge-high mr-1"></i><span class="whitespace-nowrap">モニター</span>
+        </button>
+        <button id="tab-history" onclick="switchView('history')" class="px-3 py-1.5 text-[11px] font-bold rounded-lg transition-all text-slate-400">
+          <i class="fa-solid fa-list-check mr-1"></i><span class="whitespace-nowrap">日報・履歴</span>
+        </button>
+      </div>
+      <button id="sync-badge" onclick="switchView('history')" class="hidden items-center gap-1 bg-amber-500/15 text-amber-400 border border-amber-500/40 px-2.5 py-1.5 rounded-full text-[10px] font-bold">
+        <i class="fa-solid fa-cloud-arrow-up"></i><span id="sync-badge-count">0</span>
+      </button>
+      <button onclick="openSettingsModal()" class="bg-panel2 text-slate-300 border border-line hover:bg-slate-700 w-8 h-8 rounded-full text-xs flex items-center justify-center active:scale-90 transition-all">
+        <i class="fa-solid fa-gear"></i>
+      </button>
+      <button onclick="openResetModal()" class="bg-panel2 text-slate-300 border border-line hover:bg-slate-700 px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 active:scale-95 transition-all">
+        <i class="fa-solid fa-rotate-left"></i><span class="hidden xl:inline">クリア</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== ビューA：モニター ===== -->
+  <div id="view-dashboard" class="flex-1 flex flex-col gap-2.5 overflow-hidden">
+
+    <div class="bg-gradient-to-b from-panel2 via-panel to-panel2 border-2 border-emerald-500/80 rounded-2xl py-2 px-4 flex flex-col justify-center items-center relative shadow-xl flex-[0.85] shrink-0" id="rate-box">
+      <p class="text-sm font-black text-emerald-400 tracking-[0.15em] mb-0.5">現在の性能稼働率</p>
+      <div class="flex items-baseline justify-center">
+        <span class="font-mono text-8xl sm:text-9xl font-black text-emerald-400 tracking-tighter drop-shadow-[0_0_20px_rgba(16,185,129,0.45)]" id="perf-rate">100.0</span>
+        <span class="text-3xl sm:text-5xl text-emerald-400 font-black ml-1.5">%</span>
+      </div>
+      <p class="text-sm sm:text-base font-bold text-slate-400 mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
+        <i class="fa-solid fa-cubes text-emerald-400 text-xs"></i><span>品番</span>
+        <span id="rate-part-no" class="font-mono text-xl sm:text-2xl text-white font-black">—</span>
+        <span class="text-slate-600 mx-1">/</span><span>設定SPM</span>
+        <span id="rate-spm" class="font-mono text-xl sm:text-2xl text-emerald-400 font-black">15.0</span>
+      </p>
+      <div class="absolute right-4 top-3 hidden sm:flex items-center gap-1.5 bg-black/50 px-3 py-1 rounded-full border border-line text-[10px] font-bold text-slate-400">
+        <i class="fa-solid fa-calculator text-emerald-400"></i>
+        <span>(60 ÷ 設定SPM × 生産数) ÷ (稼働＋段取り・調整＋異常停止)</span>
+      </div>
+    </div>
+
+    <!-- 中段＋作業員（この範囲に現在の状態を被せて表示する） -->
+    <div class="relative flex-1 flex flex-col gap-2.5 min-h-0">
+
+    <div class="grid grid-cols-12 gap-2.5 flex-1 min-h-0 overflow-hidden">
+
+      <!-- 左：品番/SPM -->
+      <div class="col-span-4 flex flex-col gap-2 h-full min-h-0">
+        <div class="bg-panel2 border border-line rounded-xl p-2.5 flex flex-col justify-between flex-1">
+          <p class="text-sm font-black text-emerald-400 mb-1 flex items-center justify-between">
+            <span><i class="fa-solid fa-cubes mr-1.5"></i>部品番号（品番）</span>
+            <span class="text-[10px] text-slate-500 font-bold">入力して候補から選択</span>
+          </p>
+          <input type="text" id="part-no-select" list="part-master-list" placeholder="品番を入力" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" class="field w-full py-2 px-2 font-mono text-base sm:text-lg text-center">
+          <datalist id="part-master-list"></datalist>
+          <p id="part-no-hint" class="text-[10px] text-slate-500 mt-1 leading-tight truncate"></p>
+        </div>
+
+        <div class="bg-panel2 border border-line rounded-xl p-2.5 flex flex-col justify-between flex-1">
+          <p class="text-sm font-black text-slate-300 mb-1 flex items-center justify-between">
+            <span><i class="fa-solid fa-gauge-simple-high mr-1.5"></i>設定値（SPM）</span>
+            <span class="text-[10px] text-slate-500 font-bold">品番選択で自動反映</span>
+          </p>
+          <div class="relative">
+            <input type="number" id="spm-setting" value="15.0" step="0.1" min="0.1" class="field w-full py-2 px-2 font-mono text-2xl text-center">
+            <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-xs font-mono">SPM</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中央：タイマー -->
+      <div class="col-span-5 bg-black/40 border border-line rounded-2xl p-2.5 flex flex-col justify-between items-center h-full min-h-0">
+        <div class="w-full grid grid-cols-2 gap-2 bg-panel2 border border-line rounded-xl px-2.5 py-1.5">
+          <div class="text-left">
+            <p class="text-xs text-slate-500 font-black tracking-wider">製造開始</p>
+            <p id="time-start-label" class="font-mono text-base sm:text-lg text-emerald-400 font-black">未記録</p>
+          </div>
+          <div class="text-right border-l border-line pl-2">
+            <p class="text-xs text-slate-500 font-black tracking-wider">製造終了</p>
+            <p id="time-end-label" class="font-mono text-base sm:text-lg text-rose-400 font-black">未記録</p>
+          </div>
+        </div>
+
+        <div class="text-center my-0.5 flex flex-col justify-center items-center">
+          <p class="text-xs sm:text-sm font-black text-slate-500 tracking-[0.2em] mb-0.5">稼働経過時間</p>
+          <div class="font-mono text-4xl sm:text-5xl text-white tracking-wider font-black leading-none" id="main-clock">00:00:00</div>
+          <div class="text-xs font-bold text-slate-500 mt-1" id="clock-sub">品番を入力すると製造開始になります</div>
+        </div>
+
+        <div class="w-full grid grid-cols-3 gap-1.5 border-t border-line pt-1.5">
+          <div class="text-center bg-panel2 p-1.5 rounded-xl border border-line">
+            <p class="text-[11px] text-amber-450 font-bold mb-0.5 truncate"><i class="fa-solid fa-arrows-rotate mr-0.5"></i>段取り・調整</p>
+            <p class="font-mono text-sm text-white font-bold" id="time-mold">00:00:00</p>
+          </div>
+          <div class="text-center bg-panel2 p-1.5 rounded-xl border border-line">
+            <p class="text-[11px] text-sky-400 font-bold mb-0.5 truncate"><i class="fa-solid fa-pause mr-0.5"></i>計画停止</p>
+            <p class="font-mono text-sm text-white font-bold" id="time-break">00:00:00</p>
+          </div>
+          <div class="text-center bg-panel2 p-1.5 rounded-xl border border-line">
+            <p class="text-[11px] text-rose-500 font-bold mb-0.5 truncate"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>異常停止</p>
+            <p class="font-mono text-sm text-white font-bold" id="time-stop">00:00:00</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右：目標/自動集計/不良数 -->
+      <div class="col-span-3 flex flex-col gap-2 h-full min-h-0">
+        <div class="bg-panel2 border border-line rounded-xl px-2.5 py-2 flex items-center gap-2 flex-1">
+          <p class="text-sm font-black text-slate-300 flex items-center gap-1.5 shrink-0"><i class="fa-solid fa-bullseye"></i>目標数</p>
+          <div class="relative flex-1 min-w-0">
+            <input type="number" id="target-count" value="1200" min="1" class="field w-full py-1.5 pl-2 pr-9 font-mono text-xl text-center">
+            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-[10px] font-mono">pcs</span>
+          </div>
+        </div>
+
+        <div class="bg-panel2 border-2 border-emerald-500/60 rounded-xl px-2.5 py-2 flex flex-col justify-center flex-[1.2]">
+          <div class="flex items-center justify-between gap-1">
+            <p class="text-sm font-black text-emerald-400 tracking-wide"><i class="fa-solid fa-circle-check mr-1"></i>良品数</p>
+            <p class="text-[10px] text-slate-500 leading-tight" id="good-unit-note">NGを除いた数（個）</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input type="number" id="good-count" value="0" min="0" class="field flex-1 min-w-0 py-1 px-2 font-mono text-3xl text-center font-black text-emerald-300" oninput="onGoodCountInput()">
+            <div class="text-[11px] text-slate-400 font-bold whitespace-nowrap leading-tight text-right">
+              目標 <span id="target-val" class="font-mono text-white font-black">1,200</span><br>
+              目安 <span id="total-count" class="font-mono text-slate-300">0</span>
+            </div>
+          </div>
+          <p class="text-[10px] text-slate-500 mt-0.5 leading-tight">総生産数 <span id="total-production" class="font-mono text-white font-bold">0</span>（良品＋不良）</p>
+        </div>
+
+        <div class="bg-panel2 border border-rose-500/40 rounded-xl px-2.5 py-2 flex items-center gap-1.5 flex-1">
+          <div class="shrink-0 w-[58px]">
+            <p class="text-sm font-black text-rose-300 flex items-center gap-1"><i class="fa-solid fa-ban text-xs"></i>不良数</p>
+            <p id="defect-breakdown" class="text-[9px] text-slate-500 font-bold leading-tight"></p>
+          </div>
+          <button type="button" onclick="adjustDefect(-1)" class="h-11 w-11 shrink-0 rounded-xl bg-black/50 border border-line text-slate-200 text-xl font-black active:scale-90 transition-all" aria-label="不良数を減らす"><i class="fa-solid fa-minus"></i></button>
+          <div id="defect-count" class="flex-1 min-w-0 font-mono text-3xl font-black text-rose-300 text-center leading-none">0</div>
+          <button type="button" onclick="adjustDefect(1)" class="h-11 w-11 shrink-0 rounded-xl bg-rose-700 border border-rose-400 text-white text-xl font-black active:scale-90 transition-all" aria-label="不良数を増やす"><i class="fa-solid fa-plus"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 下：作業員（早番・遅番の2行。横幅いっぱいの帯） -->
+    <div class="bg-panel2 border border-line rounded-xl px-3 py-1.5 flex items-center gap-3 shrink-0">
+      <div class="shrink-0 w-[92px]">
+        <p class="text-sm font-black text-slate-200 flex items-center gap-1"><i class="fa-solid fa-users-gear text-emerald-400"></i>作業員</p>
+        <p class="text-[10px] text-slate-500 leading-tight mt-0.5">各直4名まで<br>タップで選択</p>
+      </div>
+      <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+        <div class="flex items-center gap-2">
+          <button type="button" id="early-shift-badge" onclick="openShiftForSlot('early')" title="早番の勤務区分（勤務時間・休憩）を設定します"
+            class="shrink-0 w-[118px] text-left text-amber-300 bg-amber-500/15 border border-amber-500/40 rounded-md px-2 py-0.5 active:scale-95 transition-all">
+            <span class="block text-[11px] font-black leading-tight">早番 <i class="fa-solid fa-pen text-[8px] opacity-70"></i></span>
+            <span class="block text-[10px] font-mono text-amber-200/90 leading-tight truncate" id="early-shift-badge-text">未設定</span>
+          </button>
+          <div class="flex-1 grid grid-cols-4 gap-2">
+          <input type="text" id="op-slot-0" readonly inputmode="none" onclick="openOperatorPicker(0)" placeholder="早番1（タップ）" class="field p-1.5 text-sm cursor-pointer" autocomplete="off">
+          <input type="text" id="op-slot-1" readonly inputmode="none" onclick="openOperatorPicker(1)" placeholder="早番2（タップ）" class="field p-1.5 text-sm cursor-pointer" autocomplete="off">
+          <input type="text" id="op-slot-2" readonly inputmode="none" onclick="openOperatorPicker(2)" placeholder="早番3（タップ）" class="field p-1.5 text-sm cursor-pointer" autocomplete="off">
+          <input type="text" id="op-slot-3" readonly inputmode="none" onclick="openOperatorPicker(3)" placeholder="早番4（タップ）" class="field p-1.5 text-sm cursor-pointer" autocomplete="off">
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="late-shift-badge" onclick="openShiftForSlot('late')" title="遅番の勤務区分（勤務時間・休憩）を設定します"
+            class="shrink-0 w-[118px] text-left text-sky-300 bg-sky-500/15 border border-sky-500/40 rounded-md px-2 py-0.5 active:scale-95 transition-all">
+            <span class="block text-[11px] font-black leading-tight">遅番 <i class="fa-solid fa-pen text-[8px] opacity-70"></i></span>
+            <span class="block text-[10px] font-mono text-sky-200/90 leading-tight truncate" id="late-shift-badge-text">未設定</span>
+          </button>
+          <div class="flex-1 grid grid-cols-4 gap-2">
+          <input type="text" id="op-slot-4" readonly inputmode="none" onclick="openOperatorPicker(4)" placeholder="遅番1（タップ）" class="field p-1.5 text-sm cursor-pointer" autocomplete="off">
+          <input type="text" id="op-slot-5" readonly inputmode="none" onclick="openOperatorPicker(5)" placeholder="遅番2（タップ）" class="field p-1.5 text-sm cursor-pointer" autocomplete="off">
+          <input type="text" id="op-slot-6" readonly inputmode="none" onclick="openOperatorPicker(6)" placeholder="遅番3（タップ）" class="field p-1.5 text-sm cursor-pointer" autocomplete="off">
+          <input type="text" id="op-slot-7" readonly inputmode="none" onclick="openOperatorPicker(7)" placeholder="遅番4（タップ）" class="field p-1.5 text-sm cursor-pointer" autocomplete="off">
+          </div>
+        </div>
+      </div>
+      <div class="shrink-0 flex flex-col gap-1.5 items-stretch">
+        <button onclick="recordSegmentChange()" id="btn-record-segment" class="bg-panel border border-line hover:bg-slate-700 text-slate-200 text-xs font-bold py-1.5 px-3 rounded-lg flex items-center justify-center gap-1.5 pointer-events-none opacity-50 transition-all active:scale-95 whitespace-nowrap">
+          <i class="fa-solid fa-people-arrows"></i>人数変更を記録
+        </button>
+        <button onclick="fetchMastersFromCloud(true)" class="text-emerald-400 hover:text-emerald-300 text-[11px] font-bold py-1 px-3 rounded-lg border border-line bg-panel whitespace-nowrap" title="作業員マスタを再取得"><i class="fa-solid fa-rotate mr-1"></i>マスタ更新</button>
+      </div>
+    </div>
+    <div class="flex justify-between items-center px-1 -mt-1 shrink-0">
+      <p class="text-[10px] text-slate-500">枠が赤い場合はマスタに未登録の名前です（保存は可能です）</p>
+      <p id="segment-status" class="text-[10px] text-slate-500 truncate"></p>
+    </div>
+
+    <!-- 現在の状態（製造中のみ、上の入力欄に被せて大きく表示） -->
+    <div id="status-overlay" class="status-ov hidden absolute inset-0 rounded-2xl z-30 flex items-center justify-between gap-5 px-6 sm:px-8 shadow-2xl cursor-pointer" onclick="peekUnderStatus()">
+      <div class="flex items-center gap-4 sm:gap-5 min-w-0">
+        <i id="status-ov-icon" class="fa-solid fa-circle-play text-5xl sm:text-6xl text-white drop-shadow-lg shrink-0"></i>
+        <div class="min-w-0">
+          <span id="status-ov-name" class="block font-black text-6xl sm:text-8xl tracking-wider text-white leading-none drop-shadow-lg whitespace-nowrap">製造中</span>
+          <span id="status-ov-reason" class="hidden block text-lg sm:text-2xl font-bold text-white/90 mt-2 truncate"></span>
+        </div>
+      </div>
+      <div class="text-right shrink-0">
+        <p class="text-xs sm:text-sm font-bold tracking-wider text-white/80 mb-1">この状態の累計</p>
+        <p id="status-ov-time" class="font-mono text-4xl sm:text-6xl font-black text-white leading-none drop-shadow-lg">00:00:00</p>
+        <p class="text-[11px] text-white/75 mt-3"><i class="fa-solid fa-hand-pointer mr-1"></i>タップすると入力画面に戻せます</p>
+      </div>
+    </div>
+    <button id="status-ov-restore" class="hidden absolute right-2 top-2 z-30 bg-black/70 border border-line text-slate-200 text-[11px] font-bold px-3 py-1.5 rounded-full active:scale-95" onclick="restoreStatusOverlay()">
+      <i class="fa-solid fa-eye mr-1"></i>状態表示に戻す
+    </button>
+
+    </div>
+  </div>
+
+  <!-- ===== ビューB：日報・履歴 ===== -->
+  <div id="view-history" class="hidden flex-1 flex-col gap-2.5 overflow-hidden">
+    <div class="flex justify-between items-center flex-wrap gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <h2 class="text-sm font-black text-emerald-400 flex items-center gap-1.5"><i class="fa-solid fa-list-check"></i>保存済み日報データ</h2>
+        <div class="bg-black/40 border border-line rounded-lg px-2 py-1 text-xs text-slate-400 flex items-center gap-1">
+          <i class="fa-solid fa-gears text-emerald-400 text-[11px]"></i><span class="font-bold text-[11px]">設備:</span>
+          <select id="equipment-select" class="bg-panel2 border border-line text-emerald-400 font-bold rounded px-1.5 py-0.5 text-xs"></select>
+        </div>
+        <div class="bg-black/40 border border-line rounded-lg px-2 py-1 text-xs text-slate-400 flex items-center gap-1">
+          <i class="fa-solid fa-envelope text-[11px]"></i><span class="text-[11px]">送信先:</span>
+          <input type="email" id="report-email" class="bg-transparent border-none text-emerald-400 font-bold text-xs w-[170px]" title="日報の自動送信先メールアドレス">
+        </div>
+        <div id="cloud-status" class="bg-black/40 border border-line rounded-lg px-2.5 py-1 text-[10px] font-bold text-slate-500 flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-notch text-slate-600"></i><span id="cloud-status-text">クラウド未接続</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button class="bg-panel2 hover:bg-slate-700 text-slate-300 border border-line px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-all" onclick="retryPendingSync(true)">
+          <i class="fa-solid fa-cloud-arrow-up text-[11px]"></i><span>今すぐ同期</span>
+        </button>
+        <button class="bg-sky-600 hover:bg-sky-500 text-white border border-sky-400 px-3 py-1 rounded-lg text-xs font-black flex items-center gap-1.5 active:scale-95 transition-all shadow-md shadow-sky-950/50" onclick="sendSelectedReport()">
+          <i class="fa-solid fa-paper-plane text-[11px]"></i><span>選択中の日報をメール送信</span>
+        </button>
+        <button class="bg-emerald-800 hover:bg-emerald-700 text-emerald-100 border border-emerald-600 px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-all" onclick="exportExcelLocalBackup()">
+          <i class="fa-solid fa-file-excel text-[11px]"></i><span>ローカルに保存</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 overflow-auto rounded-xl border border-line bg-black/30">
+      <table class="w-full text-left text-xs border-collapse" id="history-table">
+        <thead>
+          <tr class="bg-panel2 text-slate-400 border-b border-line sticky top-0 z-10">
+            <th class="p-2 font-bold text-center w-8"><input type="checkbox" id="check-all" onclick="toggleSelectAll(this)" class="w-4 h-4 rounded border-slate-700 bg-black text-emerald-500"></th>
+            <th class="p-2 font-bold text-center w-8">内訳</th>
+            <th class="p-2 font-bold">日付</th>
+            <th class="p-2 font-bold text-amber-400">作業員</th>
+            <th class="p-2 font-bold text-center text-amber-200">人数</th>
+            <th class="p-2 font-bold text-emerald-400">部品番号</th>
+            <th class="p-2 font-bold">開始</th>
+            <th class="p-2 font-bold">終了</th>
+            <th class="p-2 font-bold text-emerald-300">良品数</th>
+            <th class="p-2 font-bold text-rose-300">不良数</th>
+            <th class="p-2 font-bold text-white">総生産数</th>
+            <th class="p-2 font-bold text-amber-300">材料交換</th>
+            <th class="p-2 font-bold text-purple-300">スクラップ</th>
+            <th class="p-2 font-bold text-rose-300">異常停止件数</th>
+            <th class="p-2 font-bold">稼働時間</th>
+            <th class="p-2 font-bold text-amber-500">段取り・調整</th>
+            <th class="p-2 font-bold text-sky-400">計画停止</th>
+            <th class="p-2 font-bold text-rose-500">異常停止</th>
+            <th class="p-2 font-bold text-emerald-400 text-right">稼働率</th>
+            <th class="p-2 font-bold text-center">同期</th>
+            <th class="p-2 font-bold text-center">操作</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line" id="history-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== 下部：開始終了＋ステータス ===== -->
+  <div class="grid grid-cols-12 gap-2.5 h-[80px] sm:h-[84px] shrink-0 mt-auto z-20">
+    <div class="col-span-3 grid grid-rows-2 gap-1.5 h-full">
+      <button class="bg-panel2 border border-line rounded-xl text-slate-300 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all opacity-50 pointer-events-none shadow-md" onclick="startMfg()" id="btn-start-shift" title="品番を入力すると自動で製造開始になります">
+        <i class="fa-solid fa-play text-emerald-500 text-xs"></i><span>製造開始</span>
+      </button>
+      <button class="bg-panel2 border border-line hover:bg-slate-700 rounded-xl text-slate-300 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all opacity-50 pointer-events-none shadow-md" onclick="openEndShiftModal()" id="btn-end-shift">
+        <i class="fa-solid fa-flag-checkered text-rose-500 text-xs"></i><span>製造終了（日報保存）</span>
+      </button>
+    </div>
+
+    <div class="col-span-9 grid grid-cols-4 gap-2 h-full">
+      <button class="modebtn mb-running text-white rounded-xl flex flex-col justify-center items-center gap-0.5 active:scale-95 transition-all pointer-events-none shadow-lg" onclick="setStatus('RUNNING')" id="btn-RUNNING">
+        <i class="fa-solid fa-circle-play text-3xl sm:text-4xl" id="run-icon"></i>
+        <span class="text-sm sm:text-base font-black tracking-widest" id="run-text">製造</span>
+      </button>
+      <button class="modebtn mb-mold rounded-xl flex flex-col justify-center items-center gap-0.5 active:scale-95 transition-all pointer-events-none shadow-lg" onclick="setStatus('MOLD')" id="btn-MOLD">
+        <i class="fa-solid fa-arrows-rotate text-xl sm:text-2xl"></i><span class="text-xs sm:text-sm font-black tracking-wider">段取り・調整</span>
+      </button>
+      <button class="modebtn mb-break rounded-xl flex flex-col justify-center items-center gap-0.5 active:scale-95 transition-all pointer-events-none shadow-lg" onclick="setStatus('BREAK')" id="btn-BREAK">
+        <i class="fa-solid fa-pause text-xl sm:text-2xl"></i><span class="text-xs sm:text-sm font-black tracking-wider">計画停止</span>
+      </button>
+      <button class="modebtn mb-stop rounded-xl flex flex-col justify-center items-center gap-0.5 active:scale-95 transition-all pointer-events-none shadow-lg" onclick="setStatus('STOP')" id="btn-STOP">
+        <i class="fa-solid fa-triangle-exclamation text-xl sm:text-2xl"></i><span class="text-xs sm:text-sm font-black tracking-wider">異常停止</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ モーダル群 ============ -->
+
+<!-- 始業の記録／修正 -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center opacity-0 pointer-events-none modal-mask" id="session-modal">
+  <div class="bg-panel border-2 border-line w-[94%] max-w-[520px] p-4 rounded-2xl shadow-2xl text-left scale-95 modal-card max-h-[94vh] overflow-y-auto">
+    <h3 class="text-base font-black text-emerald-400 flex items-center gap-2 mb-2"><i class="fa-solid fa-sun"></i><span id="session-modal-title">始業を記録</span></h3>
+    <p class="text-[11px] text-slate-400 mb-1.5 font-bold" id="session-shift-help">勤務区分（現在時刻から自動で選択しています。違う場合は選び直してください）</p>
+    <div id="session-shift-list" class="flex flex-col gap-1 mb-2 max-h-[40vh] overflow-y-auto pr-0.5"></div>
+
+    <!-- 「その他」を選んだときだけ表示：勤務時間と休憩を手入力する -->
+    <div id="session-custom-box" class="hidden bg-black/40 border border-line rounded-xl p-2.5 mb-2">
+      <div class="grid grid-cols-2 gap-2 mb-2">
+        <div>
+          <label class="text-[10px] text-slate-400 font-bold block mb-1">始業（定時）</label>
+          <input type="text" id="session-custom-start" placeholder="09:00" class="field w-full p-2 text-sm font-mono">
+        </div>
+        <div>
+          <label class="text-[10px] text-slate-400 font-bold block mb-1">終業（定時）</label>
+          <input type="text" id="session-custom-end" placeholder="18:00" class="field w-full p-2 text-sm font-mono">
+        </div>
+      </div>
+      <label class="text-[10px] text-slate-400 font-bold block mb-1">休憩（複数可。カンマ区切り）</label>
+      <input type="text" id="session-custom-breaks" placeholder="10:00-10:10,12:00-12:40" class="field w-full p-2 text-sm font-mono">
+      <p class="text-[10px] text-slate-500 mt-1">24時以降は 25:00 のように続けて書けます（翌1:00の意味）</p>
+    </div>
+
+    <label class="text-[11px] text-slate-400 font-bold block mb-1" id="session-time-label">始業時刻</label>
+    <input type="datetime-local" id="session-time-input" class="field w-full p-2.5 text-base font-mono">
+    <p id="session-error" class="text-[11px] text-rose-400 font-bold mt-1.5 min-h-[14px]"></p>
+    <div class="grid grid-cols-2 gap-2 mt-2">
+      <button onclick="closeSessionModal()" class="bg-panel2 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs">キャンセル</button>
+      <button id="session-ok-btn" onclick="confirmSessionModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-black text-xs shadow-lg">始業する</button>
+    </div>
+    <button id="session-cancel-record-btn" onclick="cancelSessionRecord()" class="hidden w-full mt-2 bg-panel2 hover:bg-slate-700 text-rose-300 py-2 rounded-xl font-bold text-[11px]"></button>
+  </div>
+</div>
+
+<!-- 製造開始時：始業が未記録のときの確認 -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center opacity-0 pointer-events-none modal-mask" id="session-prompt-modal">
+  <div class="bg-panel border-2 border-line w-[92%] max-w-[440px] p-5 rounded-2xl shadow-2xl text-center scale-95 modal-card">
+    <h3 class="text-lg font-black text-emerald-400 flex items-center justify-center gap-2 mb-2"><i class="fa-solid fa-sun"></i><span>始業を記録しますか？</span></h3>
+    <p class="text-xs text-slate-300 leading-relaxed mb-4">始業がまだ記録されていません。<br>就業時間の集計のため、始業を記録してから製造を開始できます。</p>
+    <div class="grid grid-cols-1 gap-2">
+      <button onclick="sessionPromptNow()" class="bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl font-black text-sm shadow-lg"><i class="fa-solid fa-bolt mr-1.5"></i>今すぐ始業</button>
+      <button onclick="sessionPromptSpecify()" class="bg-panel2 hover:bg-slate-700 text-slate-100 border border-line py-2.5 rounded-xl font-bold text-xs"><i class="fa-solid fa-clock mr-1.5"></i>時刻を指定</button>
+      <button onclick="sessionPromptSkip()" class="bg-panel2 hover:bg-slate-700 text-slate-300 border border-line py-2.5 rounded-xl font-bold text-xs">記録しない（そのまま製造開始）</button>
+      <button onclick="sessionPromptCancel()" class="text-slate-500 hover:text-slate-300 py-1.5 font-bold text-[11px]">キャンセル（製造開始しない）</button>
+    </div>
+  </div>
+</div>
+
+<!-- 終業の記録／押し忘れ補正 -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center opacity-0 pointer-events-none modal-mask" id="session-end-modal">
+  <div class="bg-panel border-2 border-line w-[94%] max-w-[480px] p-4 rounded-2xl shadow-2xl text-left scale-95 modal-card max-h-[94vh] overflow-y-auto">
+    <h3 class="text-base font-black text-rose-400 flex items-center gap-2 mb-1.5"><i class="fa-solid fa-flag-checkered"></i><span id="session-end-title">終業を記録</span></h3>
+    <p id="session-end-lead" class="text-[11px] text-slate-300 leading-relaxed mb-2"></p>
+    <div class="bg-black/30 border border-line rounded-xl px-3 py-2 mb-2 text-xs">
+      <span class="text-slate-400 text-[10px] block">始業</span><span id="session-end-start" class="font-mono font-bold text-amber-300"></span>
+    </div>
+    <label class="text-[11px] text-slate-400 font-bold block mb-1">終業時刻</label>
+    <input type="datetime-local" id="session-end-input" oninput="updateSessionEndPreview()" class="field w-full p-2.5 text-base font-mono">
+    <p id="session-end-hint" class="text-[10px] text-slate-500 mt-1 leading-tight"></p>
+    <div id="session-end-preview" class="text-xs mt-2 min-h-[18px]"></div>
+    <p id="session-end-error" class="text-[11px] text-rose-400 font-bold mt-1 min-h-[14px]"></p>
+    <div class="grid grid-cols-2 gap-2 mt-2">
+      <button id="session-end-later-btn" onclick="closeSessionEndModal()" class="bg-panel2 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs">キャンセル</button>
+      <button id="session-end-ok-btn" onclick="confirmSessionEnd()" class="bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl font-black text-xs shadow-lg">終業する</button>
+    </div>
+  </div>
+</div>
+
+<!-- 製造中は終業できない -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center opacity-0 pointer-events-none modal-mask" id="session-block-modal">
+  <div class="bg-panel border-2 border-line w-[90%] max-w-[400px] p-5 rounded-2xl shadow-2xl text-center scale-95 modal-card">
+    <h3 class="text-lg font-black text-amber-450 flex items-center justify-center gap-2 mb-2"><i class="fa-solid fa-triangle-exclamation"></i><span>先に製造終了を押してください</span></h3>
+    <p class="text-xs text-slate-300 leading-relaxed mb-4">製造中のため、終業を記録できません。<br>「製造終了」で日報を保存してから、終業を押してください。</p>
+    <button onclick="hideModal('session-block-modal')" class="w-full bg-panel2 hover:bg-slate-700 text-slate-100 py-2.5 rounded-xl font-bold text-xs">わかりました</button>
+  </div>
+</div>
+
+<!-- クリア確認 -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center opacity-0 pointer-events-none modal-mask" id="reset-modal">
+  <div class="bg-panel border-2 border-line w-[90%] max-w-[420px] p-6 rounded-2xl shadow-2xl text-center scale-95 modal-card">
+    <h3 class="text-xl font-black text-amber-450 flex items-center justify-center gap-2 mb-3"><i class="fa-solid fa-triangle-exclamation"></i><span>データクリアの確認</span></h3>
+    <p class="text-xs text-slate-300 leading-relaxed mb-6">本日のリアルタイム稼働データ（タイマー、生産数）を初期化します。<br>実行してもよろしいですか？</p>
+    <div class="grid grid-cols-2 gap-3">
+      <button class="bg-panel2 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs" onclick="closeResetModal()">キャンセル</button>
+      <button class="bg-amber-600 hover:bg-amber-500 text-white py-2.5 rounded-xl font-black text-xs shadow-lg" onclick="confirmReset()">はい、クリア実行</button>
+    </div>
+  </div>
+</div>
+
+<!-- 製造終了 -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center opacity-0 pointer-events-none modal-mask" id="end-shift-modal">
+  <div class="bg-panel border-2 border-line w-[90%] max-w-[480px] p-5 rounded-2xl shadow-2xl text-center scale-95 modal-card">
+    <h3 class="text-lg font-black text-rose-400 flex items-center justify-center gap-2 mb-3"><i class="fa-solid fa-circle-exclamation"></i><span>製造終了（実績日報の保存）</span></h3>
+    <div class="grid grid-cols-2 gap-2 text-left bg-black/40 border border-line p-2.5 rounded-xl mb-3 text-xs">
+      <div><span class="text-slate-400 block text-[10px]">製造終了時刻</span><span id="modal-end-time" class="font-mono text-base font-bold text-rose-400">00:00:00</span></div>
+      <div><span class="text-slate-400 block text-[10px]">担当作業員（人数）</span><span id="modal-worker-preview" class="font-bold text-amber-400 truncate block">未選択</span></div>
+    </div>
+    <div class="mb-3 text-left bg-panel2 p-3 rounded-xl border border-line">
+      <label class="text-xs font-black text-emerald-400 block mb-1 flex items-center justify-between">
+        <span><i class="fa-solid fa-circle-check mr-1"></i>良品数（確定値）</span><span class="text-[9px] text-slate-500">NGを除いた数。左右1セット品は1セット＝1</span>
+      </label>
+      <div class="relative">
+        <input type="number" id="modal-actual-count" min="0" oninput="updateModalTotalProduction()" class="w-full bg-black border-2 border-emerald-500 rounded-xl py-2 px-3 text-white font-mono text-2xl text-center font-black">
+        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs font-mono">pcs</span>
+      </div>
+    </div>
+    <div class="mb-3 text-left bg-panel2 p-3 rounded-xl border border-rose-500/40">
+      <label class="text-xs font-black text-rose-300 block mb-1 flex items-center justify-between">
+        <span><i class="fa-solid fa-ban mr-1"></i>不良数（確定値）</span><span id="modal-defect-note" class="text-[9px] text-slate-500"></span>
+      </label>
+      <div class="relative">
+        <input type="number" id="modal-defect-count" value="0" min="0" oninput="updateModalTotalProduction()" class="w-full bg-black border-2 border-rose-500 rounded-xl py-1.5 px-3 text-white font-mono text-xl text-center font-black">
+        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs font-mono">pcs</span>
+      </div>
+      <p class="text-[10px] text-slate-500 mt-1">総生産数 ＝ 良品数 ＋ 不良数（<span id="modal-total-production" class="font-mono text-white font-bold">0</span>）。左右1セット品は、片方だけ不良でもそのセットを不良1と数えます</p>
+    </div>
+    <div class="mb-3 grid grid-cols-2 gap-2 text-left">
+      <div>
+        <label class="text-amber-300 text-[10px] block mb-1">材料交換（回）</label>
+        <input type="number" id="modal-material-count" value="0" min="0" class="field w-full py-1.5 px-2 text-sm text-center font-mono">
+      </div>
+      <div>
+        <label class="text-purple-300 text-[10px] block mb-1">スクラップ交換（回）</label>
+        <input type="number" id="modal-scrap-count" value="0" min="0" class="field w-full py-1.5 px-2 text-sm text-center font-mono">
+      </div>
+    </div>
+    <div class="mb-4 text-left bg-black/40 border border-line p-2.5 rounded-xl text-xs">
+      <p class="text-rose-300 font-bold mb-0.5"><i class="fa-solid fa-triangle-exclamation mr-1"></i>異常停止：<span id="modal-abnormal-count">0</span>件</p>
+      <p class="text-[10px] text-slate-500">異常停止の理由は「異常停止」ボタンを押した時点で個別に入力済みです（履歴の内訳から確認できます）。</p>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <button class="bg-panel2 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs" onclick="closeEndShiftModal()">戻る</button>
+      <button class="bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl font-black text-xs shadow-lg" onclick="confirmEndMfg()">確定して日報保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 異常停止：理由入力（異常停止ボタン押下時に表示） -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center opacity-0 pointer-events-none modal-mask" id="abnormal-stop-modal">
+  <div class="bg-panel border-2 border-line w-[90%] max-w-[420px] p-5 rounded-2xl shadow-2xl text-left scale-95 modal-card">
+    <h3 class="text-lg font-black text-rose-400 flex items-center gap-2 mb-1"><i class="fa-solid fa-triangle-exclamation"></i><span>異常停止：理由の入力</span></h3>
+    <p class="text-[10px] text-slate-500 mb-3">停止時刻 <span id="abnormal-stop-time" class="font-mono text-slate-300">--:--:--</span>／タイマーはすでに「異常停止」として計測を開始しています。理由はあとから入力・修正することもできます。</p>
+    <div class="mb-2">
+      <label class="text-rose-300 text-[10px] block mb-1">異常停止の理由</label>
+      <select id="abnormal-stop-category" class="field w-full py-1.5 px-2 text-sm mb-1.5"></select>
+      <input type="text" id="abnormal-stop-detail" placeholder="補足（任意・例: ベアリング付近から異音）" class="field w-full py-1.5 px-2 text-sm">
+    </div>
+    <div class="mb-1">
+      <label class="text-rose-300 text-[10px] block mb-1">この停止で出た不良数（任意・モニターの不良数に加算されます）</label>
+      <div class="grid grid-cols-[52px_1fr_52px] gap-1.5 items-center">
+        <button type="button" onclick="adjustAbnormalDefect(-1)" class="h-11 rounded-xl bg-black/50 border border-line text-slate-200 text-xl font-black active:scale-90 transition-all"><i class="fa-solid fa-minus"></i></button>
+        <input type="number" id="abnormal-stop-defect" value="0" min="0" class="field w-full py-1.5 px-2 text-xl text-center font-mono font-black text-rose-300">
+        <button type="button" onclick="adjustAbnormalDefect(1)" class="h-11 rounded-xl bg-rose-700 border border-rose-400 text-white text-xl font-black active:scale-90 transition-all"><i class="fa-solid fa-plus"></i></button>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-3 mt-3">
+      <button class="bg-panel2 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs" onclick="skipAbnormalStopReason()">あとで入力（スキップ）</button>
+      <button class="bg-rose-600 hover:bg-rose-500 text-white py-2.5 rounded-xl font-black text-xs shadow-lg" onclick="saveAbnormalStopReason()">記録する</button>
+    </div>
+  </div>
+</div>
+
+<!-- 計画停止：理由入力（計画停止ボタン押下時に表示） -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center opacity-0 pointer-events-none modal-mask" id="plan-stop-modal">
+  <div class="bg-panel border-2 border-line w-[90%] max-w-[420px] p-5 rounded-2xl shadow-2xl text-left scale-95 modal-card">
+    <h3 class="text-lg font-black text-sky-400 flex items-center gap-2 mb-1"><i class="fa-solid fa-pause"></i><span>計画停止：理由の入力</span></h3>
+    <p class="text-[10px] text-slate-500 mb-3">停止時刻 <span id="plan-stop-time" class="font-mono text-slate-300">--:--:--</span>／タイマーはすでに「計画停止」として計測を開始しています。理由はあとから入力・修正することもできます。</p>
+    <div class="mb-1">
+      <label class="text-sky-300 text-[10px] block mb-1">計画停止の理由</label>
+      <select id="plan-stop-category" class="field w-full py-1.5 px-2 text-sm mb-1.5"></select>
+      <input type="text" id="plan-stop-detail" placeholder="補足（任意・例: 材料入荷待ち）" class="field w-full py-1.5 px-2 text-sm">
+    </div>
+    <div class="grid grid-cols-2 gap-3 mt-3">
+      <button class="bg-panel2 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs" onclick="skipPlanStopReason()">あとで入力（スキップ）</button>
+      <button class="bg-sky-600 hover:bg-sky-500 text-white py-2.5 rounded-xl font-black text-xs shadow-lg" onclick="savePlanStopReason()">記録する</button>
+    </div>
+  </div>
+</div>
+
+<!-- 作業員の選択（ボタン一覧。キーボードは出ない） -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center opacity-0 pointer-events-none modal-mask" id="operator-picker-modal">
+  <div class="bg-panel border-2 border-line w-[94%] max-w-[640px] p-4 rounded-2xl shadow-2xl text-left scale-95 modal-card max-h-[92vh] flex flex-col">
+    <h3 class="text-base font-black text-emerald-400 flex items-center gap-2 mb-2"><i class="fa-solid fa-users-gear"></i><span id="operator-picker-title">作業員を選択</span></h3>
+    <div id="operator-picker-list" class="grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto pr-1 min-h-[80px] max-h-[48vh]"></div>
+    <div id="operator-picker-manual" class="hidden mt-3 flex gap-2">
+      <input type="text" id="operator-picker-manual-input" placeholder="名前を入力" class="field flex-1 p-2.5 text-base" autocomplete="off">
+      <button onclick="applyManualOperator()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 rounded-xl font-black text-sm">決定</button>
+    </div>
+    <div class="grid grid-cols-3 gap-2 mt-3">
+      <button onclick="clearOperatorSlot()" class="bg-panel2 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs"><i class="fa-solid fa-eraser mr-1"></i>この枠をクリア</button>
+      <button onclick="toggleManualOperatorInput()" class="bg-panel2 hover:bg-slate-700 text-amber-300 py-2.5 rounded-xl font-bold text-xs"><i class="fa-solid fa-keyboard mr-1"></i>その他（手入力）</button>
+      <button onclick="closeOperatorPicker()" class="bg-panel2 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 削除確認 -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center opacity-0 pointer-events-none modal-mask" id="delete-confirm-modal">
+  <div class="bg-panel border-2 border-line w-[90%] max-w-[400px] p-5 rounded-2xl shadow-2xl text-center scale-95 modal-card">
+    <h3 class="text-lg font-black text-rose-400 flex items-center justify-center gap-2 mb-2"><i class="fa-solid fa-triangle-exclamation"></i><span>実績データの削除確認</span></h3>
+    <p class="text-xs text-slate-300 mb-4">この実績レコードを削除します。クラウド上のデータは削除されません。よろしいですか？</p>
+    <input type="hidden" id="delete-record-id">
+    <div class="flex justify-center gap-3">
+      <button class="bg-panel2 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl font-bold text-xs" onclick="closeDeleteModal()">キャンセル</button>
+      <button class="bg-rose-600 hover:bg-rose-500 text-white px-5 py-2 rounded-xl font-black text-xs" onclick="confirmDeleteHistory()">削除実行</button>
+    </div>
+  </div>
+</div>
+
+<!-- 日報全項目修正 -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center opacity-0 pointer-events-none modal-mask" id="edit-record-modal">
+  <div class="bg-panel border-2 border-line w-[90%] max-w-[560px] p-5 rounded-2xl shadow-2xl text-left scale-95 modal-card max-h-[92vh] overflow-y-auto">
+    <h3 class="text-lg font-black text-emerald-400 flex items-center gap-2 mb-3"><i class="fa-solid fa-pen-to-square"></i><span>日報実績の全項目修正・補正</span></h3>
+    <input type="hidden" id="edit-record-id">
+    <div class="grid grid-cols-2 gap-2.5 text-xs mb-4">
+      <div><label class="text-slate-400 block mb-1">日付（YYYY/MM/DD）</label><input type="text" id="edit-date" class="field w-full p-1.5 font-mono"></div>
+      <div><label class="text-slate-400 block mb-1">作業員名（複数可）</label><input type="text" id="edit-operator" class="field w-full p-1.5"></div>
+      <div><label class="text-slate-400 block mb-1">部品番号（品番）</label><input type="text" id="edit-partno" class="field w-full p-1.5 font-mono"></div>
+      <div><label class="text-emerald-300 block mb-1">良品数（NGを除く）</label><input type="number" id="edit-good-count" min="0" class="field w-full p-1.5 font-mono"></div>
+      <div><label class="text-rose-300 block mb-1">不良数</label><input type="number" id="edit-defect-count" min="0" class="field w-full p-1.5 font-mono"></div>
+      <div><label class="text-amber-300 block mb-1">材料交換（回）</label><input type="number" id="edit-material-count" class="field w-full p-1.5 font-mono"></div>
+      <div><label class="text-purple-300 block mb-1">スクラップ交換（回）</label><input type="number" id="edit-scrap-count" class="field w-full p-1.5 font-mono"></div>
+      <div class="col-span-2 bg-black/40 border border-line rounded-xl p-2">
+        <p class="text-rose-300 font-bold text-[11px]"><i class="fa-solid fa-triangle-exclamation mr-1"></i>異常停止：<span id="edit-abnormal-count-info">0</span>件</p>
+        <p class="text-[10px] text-slate-500">理由の内容は履歴一覧の内訳から確認できます（このモーダルでは件数のみ表示・編集は不可）。</p>
+      </div>
+      <div><label class="text-slate-400 block mb-1">開始時間（HH:MM:SS）</label><input type="text" id="edit-start" class="field w-full p-1.5 font-mono"></div>
+      <div><label class="text-slate-400 block mb-1">終了時間（HH:MM:SS）</label><input type="text" id="edit-end" class="field w-full p-1.5 font-mono"></div>
+      <div><label class="text-slate-400 block mb-1">設定SPM</label><input type="number" step="0.1" id="edit-spm" class="field w-full p-1.5 font-mono"></div>
+      <div><label class="text-slate-400 block mb-1">稼働時間（分）</label><input type="number" id="edit-running-min" class="field w-full p-1.5 font-mono"></div>
+      <div><label class="text-slate-400 block mb-1">段取り・調整時間（分）</label><input type="number" id="edit-mold-min" class="field w-full p-1.5 font-mono"></div>
+      <div><label class="text-slate-400 block mb-1">計画停止時間（分）</label><input type="number" id="edit-break-min" class="field w-full p-1.5 font-mono"></div>
+      <div class="col-span-2"><label class="text-slate-400 block mb-1">異常停止時間（分）</label><input type="number" id="edit-stop-min" class="field w-full p-1.5 font-mono"></div>
+    </div>
+    <div class="flex justify-end gap-2">
+      <button class="bg-panel2 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl font-bold text-xs" onclick="closeEditRecordModal()">キャンセル</button>
+      <button class="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded-xl font-black text-xs" onclick="saveEditedRecord()">更新保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 設定 -->
+<div class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex justify-center items-center opacity-0 pointer-events-none modal-mask" id="settings-modal">
+  <div class="bg-panel border-2 border-line w-[92%] max-w-[640px] p-5 rounded-2xl shadow-2xl text-left scale-95 modal-card max-h-[92vh] overflow-y-auto">
+    <h3 class="text-lg font-black text-emerald-400 flex items-center gap-2 mb-4"><i class="fa-solid fa-gear"></i><span>設定</span></h3>
+
+    <div class="mb-5">
+      <p class="text-xs font-black text-slate-300 mb-2 flex items-center gap-1.5"><i class="fa-solid fa-cloud text-emerald-400"></i>クラウド連携（Google Apps Script）</p>
+      <label class="text-[10px] text-slate-400 block mb-1">Web App URL</label>
+      <div class="flex gap-2 mb-2">
+        <input type="text" id="settings-gas-url" placeholder="https://script.google.com/macros/s/xxxx/exec" class="field flex-1 p-2 text-xs font-mono">
+        <button onclick="testGasConnection()" class="bg-panel2 hover:bg-slate-700 border border-line text-slate-200 px-3 rounded-xl text-xs font-bold whitespace-nowrap">接続テスト</button>
+      </div>
+      <p id="settings-gas-test-result" class="text-[10px] text-slate-500 mb-1"></p>
+      <label class="text-[10px] text-slate-400 block mb-1 mt-2">デフォルト送信先メールアドレス</label>
+      <input type="email" id="settings-default-email" placeholder="factory-report@example.com" class="field w-full p-2 text-xs">
+    </div>
+
+    <div class="mb-5">
+      <p class="text-xs font-black text-slate-300 mb-2 flex items-center gap-1.5"><i class="fa-solid fa-cubes text-emerald-400"></i>品番・作業員・異常停止理由マスタ</p>
+      <p class="text-[10px] text-slate-500 mb-2 leading-relaxed">品番・SPM・作業員名・異常停止の理由は、クラウド上のスプレッドシートの各マスタシートで一元管理します。Excelのような表形式で管理者が自由に追加・編集でき、この画面から再取得するとiPad側に反映されます。</p>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="fetchMastersFromCloud(true)" class="bg-panel2 hover:bg-slate-700 border border-line text-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-rotate"></i>マスタを再取得</button>
+        <span id="settings-master-status" class="text-[10px] text-slate-500"></span>
+      </div>
+    </div>
+
+    <div class="mb-5">
+      <div class="flex justify-between items-center mb-2">
+        <p class="text-xs font-black text-slate-300 flex items-center gap-1.5"><i class="fa-solid fa-gears text-emerald-400"></i>設備名リスト（クラウドの設備マスタ）</p>
+      </div>
+      <p class="text-[10px] text-slate-500 mb-1.5 leading-relaxed">設備の追加・名称変更は、スプレッドシートの「設備マスタ」シートで行います（A列に1行1設備）。上の「マスタを再取得」で反映されます。</p>
+      <div id="settings-equipment-list" class="flex flex-col gap-1.5 max-h-[140px] overflow-y-auto pr-1"></div>
+    </div>
+
+    <div class="flex justify-end gap-2">
+      <button class="bg-panel2 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl font-bold text-xs" onclick="closeSettingsModal()">閉じる</button>
+      <button class="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded-xl font-black text-xs" onclick="saveSettings()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- トースト -->
+<div class="fixed top-8 left-1/2 -translate-x-1/2 bg-emerald-600 border border-emerald-400 text-white px-6 py-3 rounded-full font-bold text-sm shadow-2xl flex items-center gap-2 transition-all opacity-0 pointer-events-none z-[60]" id="toast">
+  <i class="fa-solid fa-circle-check" id="toast-icon"></i><span id="toast-text">保存しました</span>
+</div>
+
+<script src="config.js"></script>
+<script src="cloud.js"></script>
+<script src="session.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
