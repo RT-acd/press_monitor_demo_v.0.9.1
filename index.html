@@ -34,12 +34,12 @@ tailwind.config = {
 </script>
 </head>
 
-<body class="bg-ink text-slate-100 flex items-center justify-center p-2">
+<body class="bg-ink text-slate-100 flex items-center justify-center p-2 app-body">
 
-<div class="w-full h-full bg-panel border border-line rounded-[22px] shadow-2xl p-3 flex flex-col gap-2.5 relative overflow-hidden">
+<div class="w-full h-full bg-panel border border-line rounded-[22px] shadow-2xl p-3 flex flex-col gap-2.5 relative overflow-hidden app-shell">
 
   <!-- ===== ヘッダー ===== -->
-  <header class="flex justify-between items-center gap-2 border-b border-line pb-2 shrink-0">
+  <header class="flex justify-between items-center gap-2 border-b border-line pb-2 shrink-0 app-header">
     <div class="flex items-center gap-2 min-w-0">
       <div class="bg-emerald-500/15 p-2 rounded-xl text-emerald-400"><i class="fa-solid fa-gauge-high text-lg"></i></div>
       <div class="shrink-0">
@@ -210,7 +210,7 @@ tailwind.config = {
     </div>
 
     <!-- 下：作業員（早番・遅番の2行。横幅いっぱいの帯） -->
-    <div class="bg-panel2 border border-line rounded-xl px-3 py-1.5 flex items-center gap-3 shrink-0">
+    <div class="bg-panel2 border border-line rounded-xl px-3 py-1.5 flex items-center gap-3 shrink-0 op-block">
       <div class="shrink-0 w-[92px]">
         <p class="text-sm font-black text-slate-200 flex items-center gap-1"><i class="fa-solid fa-users-gear text-emerald-400"></i>作業員</p>
         <p class="text-[10px] text-slate-500 leading-tight mt-0.5">各直4名まで<br>タップで選択</p>
@@ -341,7 +341,7 @@ tailwind.config = {
   </div>
 
   <!-- ===== 下部：開始終了＋ステータス ===== -->
-  <div class="grid grid-cols-12 gap-2.5 h-[80px] sm:h-[84px] shrink-0 mt-auto z-20">
+  <div class="grid grid-cols-12 gap-2.5 h-[80px] sm:h-[84px] shrink-0 mt-auto z-20 btn-row">
     <div class="col-span-3 grid grid-rows-2 gap-1.5 h-full">
       <button class="bg-panel2 border border-line rounded-xl text-slate-300 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all opacity-50 pointer-events-none shadow-md" onclick="startMfg()" id="btn-start-shift" title="品番を入力すると自動で製造開始になります">
         <i class="fa-solid fa-play text-emerald-500 text-xs"></i><span>製造開始</span>
@@ -647,9 +647,12 @@ tailwind.config = {
       <div id="settings-equipment-list" class="flex flex-col gap-1.5 max-h-[140px] overflow-y-auto pr-1"></div>
     </div>
 
-    <div class="flex justify-end gap-2">
-      <button class="bg-panel2 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl font-bold text-xs" onclick="closeSettingsModal()">閉じる</button>
-      <button class="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded-xl font-black text-xs" onclick="saveSettings()">保存する</button>
+    <div class="flex justify-between items-center gap-2">
+      <span class="text-[10px] text-slate-500 font-mono">アプリ v0.9.1.2</span>
+      <div class="flex gap-2">
+        <button class="bg-panel2 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl font-bold text-xs" onclick="closeSettingsModal()">閉じる</button>
+        <button class="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded-xl font-black text-xs" onclick="saveSettings()">保存する</button>
+      </div>
     </div>
   </div>
 </div>

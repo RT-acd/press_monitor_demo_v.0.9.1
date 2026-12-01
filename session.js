@@ -533,7 +533,11 @@ function sessionPromptSkip() {
   hideModal('session-prompt-modal');
   startMfg(true);
 }
-function sessionPromptCancel() { hideModal('session-prompt-modal'); }
+function sessionPromptCancel() {
+  hideModal('session-prompt-modal');
+  // 製造開始を取りやめたので、品番入力による自動開始の予約も取り消す（v0.9.1）
+  if (typeof pendingAutoMold !== 'undefined') pendingAutoMold = false;
+}
 
 /* ---------- 終業モーダル（通常／押し忘れ補正） ---------- */
 function openSessionEndModal(mode) {
