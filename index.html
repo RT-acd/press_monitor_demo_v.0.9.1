@@ -62,7 +62,7 @@ tailwind.config = {
     </div>
 
     <div class="flex items-center gap-2.5 bg-black/30 px-3.5 py-1.5 rounded-2xl border border-line">
-      <div class="status-chip st-IDLE" id="status-chip">待機中</div>
+      <div class="status-chip st-IDLE cursor-pointer" id="status-chip" onclick="restoreStatusOverlay()" title="タップすると大きな状態表示に戻します">待機中</div>
       <div id="live-time" class="text-slate-400 text-xs sm:text-sm font-mono font-bold">--:--:--</div>
     </div>
 
@@ -173,8 +173,8 @@ tailwind.config = {
       </div>
 
       <!-- 右：目標/自動集計/不良数 -->
-      <div class="col-span-3 flex flex-col gap-2 h-full min-h-0">
-        <div class="bg-panel2 border border-line rounded-xl px-2.5 py-2 flex items-center gap-2 flex-1">
+      <div class="col-span-3 flex flex-col gap-2 h-full min-h-0 right-col">
+        <div class="bg-panel2 border border-line rounded-xl px-2.5 py-2 flex items-center gap-2 flex-1 min-h-0">
           <p class="text-sm font-black text-slate-300 flex items-center gap-1.5 shrink-0"><i class="fa-solid fa-bullseye"></i>目標数</p>
           <div class="relative flex-1 min-w-0">
             <input type="number" id="target-count" value="1200" min="1" class="field w-full py-1.5 pl-2 pr-9 font-mono text-xl text-center">
@@ -182,7 +182,7 @@ tailwind.config = {
           </div>
         </div>
 
-        <div class="bg-panel2 border-2 border-emerald-500/60 rounded-xl px-2.5 py-2 flex flex-col justify-center flex-[1.2]">
+        <div class="bg-panel2 border-2 border-emerald-500/60 rounded-xl px-2.5 py-2 flex flex-col justify-center flex-[1.2] min-h-0">
           <div class="flex items-center justify-between gap-1">
             <p class="text-sm font-black text-emerald-400 tracking-wide"><i class="fa-solid fa-circle-check mr-1"></i>良品数</p>
             <p class="text-[10px] text-slate-500 leading-tight" id="good-unit-note">NGを除いた数（個）</p>
@@ -194,10 +194,10 @@ tailwind.config = {
               目安 <span id="total-count" class="font-mono text-slate-300">0</span>
             </div>
           </div>
-          <p class="text-[10px] text-slate-500 mt-0.5 leading-tight">総生産数 <span id="total-production" class="font-mono text-white font-bold">0</span>（良品＋不良）</p>
+          <p id="good-total-line" class="text-[10px] text-slate-500 mt-0.5 leading-tight">総生産数 <span id="total-production" class="font-mono text-white font-bold">0</span>（良品＋不良）</p>
         </div>
 
-        <div class="bg-panel2 border border-rose-500/40 rounded-xl px-2.5 py-2 flex items-center gap-1.5 flex-1">
+        <div class="bg-panel2 border border-rose-500/40 rounded-xl px-2.5 py-2 flex items-center gap-1.5 flex-1 min-h-0 defect-card">
           <div class="shrink-0 w-[58px]">
             <p class="text-sm font-black text-rose-300 flex items-center gap-1"><i class="fa-solid fa-ban text-xs"></i>不良数</p>
             <p id="defect-breakdown" class="text-[9px] text-slate-500 font-bold leading-tight"></p>
@@ -211,9 +211,8 @@ tailwind.config = {
 
     <!-- 下：作業員（早番・遅番の2行。横幅いっぱいの帯） -->
     <div class="bg-panel2 border border-line rounded-xl px-3 py-1.5 flex items-center gap-3 shrink-0 op-block">
-      <div class="shrink-0 w-[92px]">
+      <div class="shrink-0 w-[74px]">
         <p class="text-sm font-black text-slate-200 flex items-center gap-1"><i class="fa-solid fa-users-gear text-emerald-400"></i>作業員</p>
-        <p class="text-[10px] text-slate-500 leading-tight mt-0.5">各直4名まで<br>タップで選択</p>
       </div>
       <div class="flex-1 min-w-0 flex flex-col gap-1.5">
         <div class="flex items-center gap-2">
@@ -248,11 +247,8 @@ tailwind.config = {
           <i class="fa-solid fa-people-arrows"></i>人数変更を記録
         </button>
         <button onclick="fetchMastersFromCloud(true)" class="text-emerald-400 hover:text-emerald-300 text-[11px] font-bold py-1 px-3 rounded-lg border border-line bg-panel whitespace-nowrap" title="作業員マスタを再取得"><i class="fa-solid fa-rotate mr-1"></i>マスタ更新</button>
+        <p id="segment-status" class="hidden"></p>
       </div>
-    </div>
-    <div class="flex justify-between items-center px-1 -mt-1 shrink-0">
-      <p class="text-[10px] text-slate-500">枠が赤い場合はマスタに未登録の名前です（保存は可能です）</p>
-      <p id="segment-status" class="text-[10px] text-slate-500 truncate"></p>
     </div>
 
     <!-- 現在の状態（製造中のみ、上の入力欄に被せて大きく表示） -->
@@ -270,9 +266,6 @@ tailwind.config = {
         <p class="text-[11px] text-white/75 mt-3"><i class="fa-solid fa-hand-pointer mr-1"></i>タップすると入力画面に戻せます</p>
       </div>
     </div>
-    <button id="status-ov-restore" class="hidden absolute right-2 top-2 z-30 bg-black/70 border border-line text-slate-200 text-[11px] font-bold px-3 py-1.5 rounded-full active:scale-95" onclick="restoreStatusOverlay()">
-      <i class="fa-solid fa-eye mr-1"></i>状態表示に戻す
-    </button>
 
     </div>
   </div>

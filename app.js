@@ -650,7 +650,6 @@ let currentRestWindowText = ''; // いま入っている休憩の時間帯（例
 function updateStatusOverlay() {
   const ov = document.getElementById('status-overlay');
   if (!ov) return;
-  const restoreBtn = document.getElementById('status-ov-restore');
   const st = state.status || 'IDLE';
   const active = state.isShiftActive && st !== 'IDLE';
 
@@ -658,14 +657,12 @@ function updateStatusOverlay() {
   if (!active) {
     if (statusPeeking) stopStatusPeek(true);
     ov.classList.add('hidden');
-    if (restoreBtn) restoreBtn.classList.add('hidden');
     return;
   }
 
   STATUS_OV_CLASSES.forEach(c => ov.classList.remove(c));
   ov.classList.add('st-' + st);
   ov.classList.toggle('hidden', statusPeeking);
-  if (restoreBtn) restoreBtn.classList.toggle('hidden', !statusPeeking);
 
   const iconEl = document.getElementById('status-ov-icon');
   if (iconEl) iconEl.className = 'fa-solid ' + (STATUS_OV_ICONS[st] || 'fa-circle-dot') + ' text-5xl sm:text-6xl text-white drop-shadow-lg shrink-0';
@@ -709,6 +706,7 @@ function updateStatusOverlay() {
 /** 被せた表示を一時的に引っ込めて、下の入力を操作できるようにする */
 function peekUnderStatus() {
   statusPeeking = true;
+  showToast('入力できるようにしました（20秒で元の表示に戻ります。上の状態表示をタップしてもすぐ戻せます）');
   if (statusPeekTimer) clearTimeout(statusPeekTimer);
   statusPeekTimer = setTimeout(() => { statusPeeking = false; updateStatusOverlay(); }, STATUS_PEEK_MS);
   updateStatusOverlay();
