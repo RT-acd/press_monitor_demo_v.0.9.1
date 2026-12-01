@@ -37,8 +37,8 @@ const WORK_SESSION_SHEET_NAME = '就業時間データ';
  * そのスプレッドシートのURLに含まれるID部分をここに貼り付けてください。
  * （例: https://docs.google.com/spreadsheets/d/【ここがID】/edit ）
  */
-const MASTER_SPREADSHEET_ID = '18Mcf6cw3HTj0_T_6Osr05oERawNtna4n9rThmMZSvFQ';
-const LINE_LEADER_SPREADSHEET_ID = '1TSrM2j5U_-0S9qmTxQsQr11ENs22c-AGTDYlQUNpUQo';
+const MASTER_SPREADSHEET_ID = '';
+const LINE_LEADER_SPREADSHEET_ID = '';
 
 function getReportSpreadsheet_() {
   // 日報の全体データは、このスクリプトが紐づく既存ファイルをそのまま使い続ける
