@@ -57,35 +57,51 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 .field:disabled { opacity: .6; }
 
 /* ==========================================================
-   画面の高さが足りないとき（SafariのURLバーが出ている状態など）の調整
-   性能稼働率の枠はそのままで、その下の各部を詰めて収める（v0.9.1.2）
+   中段（中央列＋右列）の高さ調整（v0.9.1.3）
+   性能稼働率の枠はそのまま。その下に割り当てられる高さは
+   iPad横向きでも 150〜220px しかないため、基準サイズをここで決め、
+   画面がさらに低いときは下の @media で段階的に詰める。
    ========================================================== */
-@media (max-height: 760px) {
+
+/* ---- 中央列（製造開始／稼働経過時間／段取り・調整など3つの時間） ---- */
+.center-col { padding: 8px !important; }
+.center-top { padding-top: 4px !important; padding-bottom: 4px !important; }
+.center-top .text-xs { font-size: 10px !important; line-height: 1.3 !important; }
+#time-start-label, #time-end-label { font-size: 16px !important; line-height: 1.25 !important; }
+.center-clock { margin-top: 0 !important; margin-bottom: 0 !important; }
+.clock-label { font-size: 11px !important; line-height: 1.3 !important; margin-bottom: 1px !important; }
+#main-clock { font-size: 42px !important; }
+#clock-sub { font-size: 10px !important; line-height: 1.3 !important; margin-top: 2px !important; }
+.center-times { padding-top: 5px !important; }
+.center-times > div { padding: 4px !important; }
+.center-times > div > p:first-child { font-size: 10px !important; line-height: 1.3 !important; margin-bottom: 1px !important; }
+.center-times > div > p:last-child { font-size: 13px !important; line-height: 1.25 !important; }
+
+/* ---- 右列（目標数／良品数／不良数） ---- */
+.right-col { gap: 6px !important; }
+.right-col > div { padding-top: 5px !important; padding-bottom: 5px !important; }
+#target-count { padding-top: 3px !important; padding-bottom: 3px !important; font-size: 17px !important; }
+.defect-card .h-11 { height: 36px !important; width: 36px !important; font-size: 16px !important; }
+#defect-count { font-size: 26px !important; }
+/* 良品数は入力＋補足2段なので、3枚のうち多めに高さを取る */
+#good-card { flex: 1.7 1 0% !important; }
+#good-card .text-\[15px\] { font-size: 13px !important; line-height: 1.3 !important; }
+#good-unit-note { line-height: 1.3 !important; }
+#good-count { font-size: 30px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+#good-total-line { font-size: 10px !important; line-height: 1.3 !important; }
+
+/* ==========================================================
+   画面の高さが足りないとき（SafariのURLバーが出ている状態など）
+   ========================================================== */
+@media (max-height: 790px) {
   .app-body { padding: 4px !important; }
   .app-shell { padding: 8px !important; gap: 7px !important; border-radius: 16px !important; }
   .app-header { padding-bottom: 5px !important; }
   .btn-row { height: 74px !important; }
   .op-block { padding-top: 3px !important; padding-bottom: 3px !important; }
   .op-block input { padding-top: 3px !important; padding-bottom: 3px !important; }
-  /* 右列（目標数・良品数・不良数）を詰めて、作業員欄と重ならないようにする */
   .right-col > div { padding-top: 4px !important; padding-bottom: 4px !important; }
-  .right-col .h-11 { height: 38px !important; width: 38px !important; }
-  #good-card .text-\[15px\] { font-size: 13px !important; }
-  #good-count { font-size: 28px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
-  #good-total-line { font-size: 10px !important; }
-  /* 中央列：段取り・調整／計画停止／異常停止の3枚が切れないように、
-     レイアウトは変えずに稼働経過時間と周辺を詰める（v0.9.1.3 A案） */
-  .center-col { padding: 7px !important; }
-  .center-top { padding-top: 2px !important; padding-bottom: 2px !important; }
-  .center-top .text-xs { font-size: 11px !important; }
-  #time-start-label, #time-end-label { font-size: 16px !important; }
-  .center-clock { margin-top: 0 !important; margin-bottom: 0 !important; }
-  .clock-label { font-size: 11px !important; margin-bottom: 0 !important; }
-  #main-clock { font-size: 42px !important; }
-  #clock-sub { font-size: 11px !important; margin-top: 2px !important; }
-  .center-times > div { padding: 4px !important; }
-  .center-times > div > p:first-child { font-size: 10px !important; margin-bottom: 0 !important; }
-  .center-times > div > p:last-child { font-size: 13px !important; }
+  #main-clock { font-size: 38px !important; }
 }
 
 @media (max-height: 700px) {
@@ -96,44 +112,56 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   #status-ov-name { font-size: 54px !important; }
   #status-ov-time { font-size: 32px !important; }
   #status-ov-icon { font-size: 32px !important; }
-  .right-col > div { padding-top: 2px !important; padding-bottom: 2px !important; gap: 4px !important; }
-  .right-col .h-11 { height: 34px !important; width: 34px !important; font-size: 15px !important; }
+  .right-col { gap: 5px !important; }
+  .right-col > div { padding-top: 3px !important; padding-bottom: 3px !important; }
+  .defect-card .h-11 { height: 32px !important; width: 32px !important; font-size: 15px !important; }
+  #defect-count { font-size: 23px !important; }
+  #target-count { font-size: 16px !important; }
   #good-card .text-\[15px\] { font-size: 12px !important; }
-  #good-count { font-size: 24px !important; }
-  .right-col input { padding-top: 0 !important; padding-bottom: 0 !important; }
-  .right-col .text-sm { font-size: 12px !important; }
-  #good-unit-note { font-size: 10px !important; }
-  #good-total-line { font-size: 9px !important; margin-top: 0 !important; }
+  #good-count { font-size: 26px !important; }
+  #good-total-line { font-size: 9px !important; }
   .op-block input { padding-top: 2px !important; padding-bottom: 2px !important; font-size: 13px !important; }
-  #main-clock { font-size: 38px !important; }
+  #main-clock { font-size: 34px !important; }
   #time-start-label, #time-end-label { font-size: 15px !important; }
   .center-times > div { padding: 3px !important; }
 }
 
-@media (max-height: 680px) {
-  .right-col .text-sm { font-size: 11px !important; }
+@media (max-height: 660px) {
+  .btn-row { height: 60px !important; }
+  .right-col > div { padding-top: 2px !important; padding-bottom: 2px !important; }
+  .defect-card .h-11 { height: 29px !important; width: 29px !important; }
+  #defect-count { font-size: 21px !important; }
   #good-card .text-\[15px\] { font-size: 11px !important; }
-  #good-count { font-size: 21px !important; }
-  #good-total-line { font-size: 9px !important; }
-  .right-col .text-xl { font-size: 17px !important; }
+  #good-count { font-size: 23px !important; }
+  #target-count { font-size: 15px !important; }
+  .right-col .text-sm { font-size: 11px !important; }
   .op-block input { font-size: 12px !important; }
-  #main-clock { font-size: 34px !important; }
-  #clock-sub { font-size: 10px !important; }
+  #main-clock { font-size: 30px !important; }
+  .clock-label { font-size: 10px !important; }
+  #clock-sub { font-size: 9px !important; }
+  .center-top { padding-top: 3px !important; padding-bottom: 3px !important; }
+  .center-times { padding-top: 4px !important; }
+  .center-times > div { padding: 2px !important; }
 }
 
-@media (max-height: 640px) {
-  .btn-row { height: 58px !important; }
-  .right-col .h-11 { height: 30px !important; width: 30px !important; }
+@media (max-height: 645px) {
+  .btn-row { height: 54px !important; }
+  .defect-card .h-11 { height: 26px !important; width: 26px !important; font-size: 13px !important; }
+  #defect-count { font-size: 19px !important; }
   #good-card .text-\[15px\] { font-size: 10px !important; }
-  #good-count { font-size: 18px !important; }
-  #good-total-line { font-size: 8px !important; }
-  .right-col .text-xl { font-size: 16px !important; }
+  #good-count { font-size: 20px !important; }
   #good-unit-note { display: none !important; }
   #status-ov-name { font-size: 42px !important; }
   #status-ov-time { font-size: 24px !important; }
-  #main-clock { font-size: 30px !important; }
-  .clock-label { font-size: 10px !important; }
-  #time-start-label, #time-end-label { font-size: 14px !important; }
+  #main-clock { font-size: 25px !important; }
+  .center-clock { margin: 0 !important; }
+  .clock-label { font-size: 9px !important; }
+  #clock-sub { font-size: 8px !important; margin-top: 1px !important; }
+  .center-top { padding-top: 2px !important; padding-bottom: 2px !important; }
+  .center-times { padding-top: 3px !important; }
+  .center-times > div { padding: 2px !important; }
+  .center-top .text-xs { font-size: 9px !important; }
+  #time-start-label, #time-end-label { font-size: 13px !important; }
   .center-times > div > p:first-child { font-size: 9px !important; }
   .center-times > div > p:last-child { font-size: 12px !important; }
 }
