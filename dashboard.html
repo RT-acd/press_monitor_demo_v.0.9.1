@@ -61,6 +61,7 @@ tailwind.config = {
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6.5 19a4.5 4.5 0 0 1 .3-9 6 6 0 0 1 11.4 1.6A3.9 3.9 0 0 1 17.5 19z"/></symbol>
   <symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M6.8 18v-7M12 18V7M17.2 18v-5"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 16,14"/></symbol>
+  <symbol id="i-calculator" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><rect x="7" y="5" width="10" height="4"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></symbol>
   <symbol id="i-boxes" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></symbol>
   <symbol id="i-gears" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><circle cx="16.5" cy="16" r="2.6"/><path d="M9 3.2v1.4M9 13.4v1.4M3.2 9h1.4M13.4 9h1.4"/></symbol>
   <symbol id="i-triangle-exclamation" viewBox="0 0 24 24"><path d="M12 4 2.8 20h18.4z"/><path d="M12 10v4M12 17.2v.1"/></symbol>
@@ -178,6 +179,18 @@ tailwind.config = {
     </div>
   </section>
 
+  <!-- ===== 計算のしかた（この画面の数字がどう出ているか） ===== -->
+  <section>
+    <div class="bg-panel2 border border-line rounded-2xl p-3">
+      <h2 class="text-xs font-black text-slate-800 mb-2 flex items-center gap-2">
+        <svg class="ic text-emerald-600"><use href="#i-calculator"/></svg>計算のしかた
+        <span id="formula-scope" class="text-slate-500 font-bold"></span>
+        <button class="ml-auto seg px-2 py-0.5 rounded-md text-[10px] font-bold" onclick="toggleFormulas()" id="formula-toggle">閉じる</button>
+      </h2>
+      <div id="formula-body" class="grid grid-cols-1 lg:grid-cols-2 gap-x-5 gap-y-1.5 text-[11px]"></div>
+    </div>
+  </section>
+
   <!-- ===== 品番別の比較 ===== -->
   <section>
     <div class="bg-panel2 border border-line rounded-2xl p-3">
@@ -198,6 +211,7 @@ tailwind.config = {
               <th class="p-2 font-bold text-right">性能稼働率</th>
               <th class="p-2 font-bold text-right">良品率</th>
               <th class="p-2 font-bold text-right">不良数</th>
+              <th class="p-2 font-bold text-right">稼働時間</th>
               <th class="p-2 font-bold text-right">負荷時間</th>
             </tr>
           </thead>
@@ -205,7 +219,8 @@ tailwind.config = {
         </table>
       </div>
       <p class="mt-1.5 text-[10px] text-slate-500">
-        時間あたり生産数と実績SPMの分母（負荷時間）は、その品番の「稼働＋段取り・調整＋異常停止」です。休憩時間と計画停止は含みません。
+        <b>実績SPM ＝ 生産数 ÷ 稼働時間</b>（分）。機械が動いていた間の速度なので、基準SPMとそのまま比べられます。<br>
+        <b>時間あたり生産数 ＝ 生産数 ÷ 負荷時間</b>。品番ごとの負荷時間は「稼働＋段取り・調整＋異常停止」です（休憩時間と計画停止はどの品番の分か分けられないため含みません）。<br>
         行をタップすると、その品番で画面全体を絞り込みます。
       </p>
     </div>

@@ -307,11 +307,10 @@ function agg(rows, part) {
   s.goodRate = s.production > 0 ? (s.production - s.defects) / s.production : null;
   // 時間稼働率 ＝ 稼働時間 ÷ 就業時間（就業時間は規定休憩を除いた実働。残業分も分母に入る）
   s.availability = (!part && s.workSec > 0) ? s.runSec / s.workSec : null;
-  // 性能稼働率 ＝ 理論所要時間 ÷（稼働＋段取り・調整＋異常停止）。計画停止は分母から外す
+  // 性能稼働率 ＝ 理論所要時間 ÷（稼働＋段取り・調整＋異常停止）。計画停止は分母から外す。
+  //   これは現場iPadの画面に出している性能稼働率と同じ式にそろえている。
   const perfBase = s.runSec + s.moldSec + s.stopSec;
   s.performance = perfBase > 0 ? s.theoreticalSec / perfBase : null;
-  // 実績SPM ＝ 生産数 ÷（稼働＋段取り・調整＋異常停止）の分数。計画停止は分母から外す
-  s.actualSpm = perfBase > 0 ? s.production / (perfBase / 60) : null;
   // 基準SPM ＝ 品番マスタのSPM。複数品番をまたぐ期間では生産数で重みをつけた平均になる
   s.baseSpm = s.theoreticalSec > 0 ? s.production * 60 / s.theoreticalSec : null;
   // 設備総合効率 ＝ 時間稼働率 × 性能稼働率 × 良品率
@@ -319,11 +318,17 @@ function agg(rows, part) {
     ? s.availability * s.performance * s.goodRate : null;
   // 日報外の時間 ＝ 就業時間 − 日報に記録された時間
   s.outside = part ? null : Math.max(0, s.workSec - (s.runSec + s.moldSec + s.breakSec + s.stopSec));
-  // 負荷時間 ＝ 就業時間 − 計画停止（休憩と計画停止を除いた、設備に仕事が乗っていた時間）
-  //   品番を指定したときは、その品番の 稼働＋段取り・調整＋異常停止 を負荷時間とみなす
+  // 負荷時間 ＝ 就業時間 − 休憩時間 − 計画停止
+  //   就業時間（workSec）は規定休憩を差し引いた実働のため、ここでは計画停止を引くだけでよい。
+  //   品番を指定したときは、休憩と計画停止をその品番に割り当てられないため、
+  //   その品番の 稼働＋段取り・調整＋異常停止 を負荷時間とみなす。
   s.loadSec = part ? (s.runSec + s.moldSec + s.stopSec) : Math.max(0, s.workSec - s.breakSec);
-  // 時間あたり生産数 ＝ 生産数 ÷ 負荷時間
+  // 時間あたり生産数 ＝ 生産数 ÷ 負荷時間。1時間に何個作れたかを見る指標
   s.perHour = s.loadSec > 0 ? s.production / (s.loadSec / 3600) : null;
+  // 実績SPM ＝ 生産数 ÷ 稼働時間（分）。
+  //   機械が動いていた間の実際の打鍵速度。段取り・調整と異常停止の長さに影響されないので、
+  //   品番マスタの設定SPM（基準SPM）とそのまま速度比較できる。
+  s.actualSpm = s.runSec > 0 ? s.production / (s.runSec / 60) : null;
   return s;
 }
 
@@ -372,7 +377,7 @@ function render() {
   if (part) {
     note.innerHTML = '品番「<b class="font-black">' + escapeHtml(part) + '</b>」で絞り込み中。' +
       '計画停止と日報外の時間は品番ごとに分けられないため、時間稼働率・設備総合効率・残業時間は出せません。' +
-      '時間あたり生産数の負荷時間は、この品番の「稼働＋段取り・調整＋異常停止」です。';
+      '実績SPMはこの品番の稼働時間で、時間あたり生産数はこの品番の負荷時間（稼働＋段取り・調整＋異常停止）で割っています。';
   }
 
   // 1か所で失敗しても他の表示が止まらないよう、個別に囲む
@@ -391,6 +396,111 @@ function safely(name, fn) {
 }
 
 /* ==========================================================
+   計算のしかた（画面に出している数字の式と、いまの値）
+   ========================================================== */
+
+function toggleFormulas() {
+  const body = document.getElementById('formula-body');
+  const btn = document.getElementById('formula-toggle');
+  if (!body || !btn) return;
+  const hide = !body.classList.contains('hidden');
+  body.classList.toggle('hidden', hide);
+  btn.innerText = hide ? '式を見る' : '閉じる';
+  saveSettings({ formulaOpen: !hide });
+}
+
+/**
+ * 式と、いまの期間の実際の値を並べて出す。
+ * 数字がどこから来ているかを画面だけで追えるようにするためのもの。
+ */
+function renderFormulas(cur) {
+  const body = document.getElementById('formula-body');
+  const scope = document.getElementById('formula-scope');
+  if (!body) return;
+  if (scope) {
+    scope.innerText = cur.isPart
+      ? '（品番「' + state.part + '」で絞り込み中の値）'
+      : '（いま表示している期間・設備の値）';
+  }
+
+  const hm = sec => fmtHm(num(sec));
+  const p = fmtInt(cur.production);
+  const rows = [];
+
+  rows.push(['稼働時間',
+    '日報で「製造中」として記録された時間。段取り・調整／計画停止／異常停止は含みません',
+    hm(cur.runSec)]);
+
+  if (cur.isPart) {
+    rows.push(['負荷時間',
+      'この品番の 稼働 ＋ 段取り・調整 ＋ 異常停止<br>' +
+      '<span class="text-slate-400">休憩時間と計画停止は、どの品番の分か分けられないため含みません</span>',
+      hm(cur.runSec) + ' ＋ ' + hm(cur.moldSec) + ' ＋ ' + hm(cur.stopSec) + ' ＝ ' + hm(cur.loadSec)]);
+  } else {
+    rows.push(['負荷時間',
+      '就業時間 − 計画停止<br>' +
+      '<span class="text-slate-400">就業時間は休憩時間を差し引いた実働です。ラインの全員が休憩している時間だけを休憩と数え、誰かが動いていれば稼働として扱います</span>',
+      hm(cur.workSec) + ' − ' + hm(cur.breakSec) + ' ＝ ' + hm(cur.loadSec)]);
+  }
+
+  rows.push(['時間あたり生産数',
+    '生産数 ÷ 負荷時間',
+    p + ' ÷ ' + hm(cur.loadSec) + ' ＝ ' + (cur.perHour == null ? '—' : fmtInt(cur.perHour) + ' pcs/h')]);
+
+  rows.push(['実績SPM',
+    '生産数 ÷ 稼働時間（分）<br>' +
+    '<span class="text-slate-400">機械が動いていた間の速度です。段取りや停止が長くても下がりません</span>',
+    p + ' ÷ ' + hm(cur.runSec) + ' ＝ ' + fmt1(cur.actualSpm) + ' spm']);
+
+  rows.push(['基準SPM',
+    '品番マスタの設定SPM' + (cur.isPart ? '' : '<br><span class="text-slate-400">複数の品番がある期間は、生産数で重みをつけてまとめた値です</span>'),
+    fmt1(cur.baseSpm) + ' spm' +
+    (cur.baseSpm && cur.actualSpm
+      ? '　<span class="' + (cur.actualSpm >= cur.baseSpm ? 'text-emerald-600' : 'text-amber-600') + ' font-black">実績は ' +
+        fmtPct(cur.actualSpm / cur.baseSpm) + '%</span>'
+      : '')]);
+
+  rows.push(['理論所要時間',
+    '各日の（60 ÷ 基準SPM × 生産数）の合計<br>' +
+    '<span class="text-slate-400">基準SPMは、その日の日報に記録された設定SPMを使います</span>',
+    hm(cur.theoreticalSec)]);
+
+  rows.push(['性能稼働率',
+    '理論所要時間 ÷（稼働 ＋ 段取り・調整 ＋ 異常停止）<br>' +
+    '<span class="text-slate-400">現場iPadの画面に出している性能稼働率と同じ式です</span>',
+    hm(cur.theoreticalSec) + ' ÷ ' + hm(cur.runSec + cur.moldSec + cur.stopSec) + ' ＝ ' +
+      (cur.performance == null ? '—' : fmtPct(cur.performance) + '%')]);
+
+  rows.push(['良品率',
+    '良品数 ÷ 生産数<br><span class="text-slate-400">生産数 ＝ 良品数 ＋ 不良数</span>',
+    fmtInt(cur.production - cur.defects) + ' ÷ ' + p + ' ＝ ' +
+      (cur.goodRate == null ? '—' : fmtPct(cur.goodRate) + '%')]);
+
+  if (!cur.isPart) {
+    rows.push(['時間稼働率',
+      '稼働時間 ÷ 就業時間<br><span class="text-slate-400">残業した分も分母に入ります</span>',
+      hm(cur.runSec) + ' ÷ ' + hm(cur.workSec) + ' ＝ ' +
+        (cur.availability == null ? '—' : fmtPct(cur.availability) + '%')]);
+    rows.push(['設備総合効率（OEE）',
+      '時間稼働率 × 性能稼働率 × 良品率',
+      (cur.oee == null ? '—'
+        : fmtPct(cur.availability) + '% × ' + fmtPct(cur.performance) + '% × ' + fmtPct(cur.goodRate) + '% ＝ ' +
+          fmtPct(cur.oee) + '%')]);
+    rows.push(['日報外の時間',
+      '就業時間 −（稼働 ＋ 段取り・調整 ＋ 計画停止 ＋ 異常停止）<br>' +
+      '<span class="text-slate-400">就業中なのに、どの日報にも記録されていない時間です</span>',
+      hm(cur.outside)]);
+  }
+
+  body.innerHTML = rows.map(r => `
+    <div class="border-b border-line pb-1.5">
+      <div class="font-black text-slate-800">${r[0]}</div>
+      <div class="text-slate-500 leading-snug">${r[1]}</div>
+      <div class="num text-slate-900 font-bold mt-0.5">${r[2]}</div>
+    </div>`).join('');
+}
+
+/* ==========================================================
    品番別の集計
    ========================================================== */
 
@@ -406,8 +516,8 @@ function partStats(rows) {
 
 /**
  * 品番別の比較表。
- * 時間あたり生産数・実績SPMの分母は、その品番の「稼働＋段取り・調整＋異常停止」。
- * 休憩時間と計画停止はどの品番の分か分けられないため、ここには入らない。
+ * 実績SPMの分母はその品番の稼働時間、時間あたり生産数の分母はその品番の負荷時間
+ * （稼働＋段取り・調整＋異常停止）。休憩時間と計画停止はどの品番の分か分けられないため入らない。
  */
 function renderPartTable(rows) {
   const tbody = document.getElementById('part-table');
@@ -416,7 +526,7 @@ function renderPartTable(rows) {
   const list = partStats(rows);
   if (countEl) countEl.innerText = list.length ? list.length + '品番' : '';
   if (list.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="9" class="p-4 text-center text-slate-500">品番ごとの実績がありません</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" class="p-4 text-center text-slate-500">品番ごとの実績がありません</td></tr>';
     return;
   }
   tbody.innerHTML = list.map(x => {
@@ -431,6 +541,7 @@ function renderPartTable(rows) {
       <td class="p-2 text-right num">${a.performance == null ? '—' : fmtPct(a.performance) + '%'}</td>
       <td class="p-2 text-right num">${a.goodRate == null ? '—' : fmtPct(a.goodRate) + '%'}</td>
       <td class="p-2 text-right num ${a.defects > 0 ? 'text-rose-600 font-bold' : 'text-slate-400'}">${fmtInt(a.defects)}</td>
+      <td class="p-2 text-right num text-slate-500">${fmtHm(a.runSec)}</td>
       <td class="p-2 text-right num text-slate-500">${fmtHm(a.loadSec)}</td>
     </tr>`;
   }).join('');
@@ -457,7 +568,8 @@ function renderKpi(cur, prev) {
     { name: '時間あたり生産数', value: cur.perHour == null ? null : fmtInt(cur.perHour), unit: 'pcs/h',
       delta: ratio(cur.perHour, prev.perHour), isPct: false,
       target: state.targets.perHour, actual: cur.perHour,
-      note: '負荷時間 ' + fmtHm(cur.loadSec) + (cur.isPart ? '（稼働＋段取り・調整＋異常停止）' : '（就業時間−計画停止）') },
+      note: '生産数 ÷ 負荷時間 ' + fmtHm(cur.loadSec)
+        + (cur.isPart ? '（稼働＋段取り・調整＋異常停止）' : '（就業時間−休憩−計画停止）') },
     { name: '実績SPM', value: fmt1(cur.actualSpm), unit: 'spm',
       delta: ratio(cur.actualSpm, prev.actualSpm), isPct: false,
       foot: cur.baseSpm == null || cur.actualSpm == null
@@ -467,7 +579,8 @@ function renderKpi(cur, prev) {
             return `<span class="text-slate-500">基準 ${fmt1(cur.baseSpm)}</span> ` +
               `<span class="${gap >= 0 ? 'text-emerald-600' : 'text-amber-600'} font-black">${gap >= 0 ? '+' : ''}${gap.toFixed(1)}</span>`;
           })(),
-      note: '分母は 稼働＋段取り・調整＋異常停止' + (cur.isPart ? '' : '／基準は品番の加重平均') },
+      note: '生産数 ÷ 稼働時間 ' + fmtHm(cur.runSec) + '（段取り・調整と異常停止は除く）'
+        + (cur.isPart ? '' : '／基準は品番の加重平均') },
     { name: '良品率', value: fmtPct(cur.goodRate), unit: '%',
       delta: diffPt(cur.goodRate, prev.goodRate), isPct: true,
       target: state.targets.goodRate, actual: pct(cur.goodRate) },
