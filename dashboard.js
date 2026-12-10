@@ -43,6 +43,7 @@ const state = {
   targets: {},       // 目標値（goodRate / availability / oee / production）
   isDemo: false,
   updatedAt: '',    // クラウド側で集計データが作られた時刻
+  trendMode: 'total', // 推移グラフの表示（'total'＝全体／'part'＝品番別の積み上げ）
   part: '',          // 絞り込み中の品番（空＝全品番）
   partList: [],      // 入力候補に出す品番
   unit: 'day',       // day | week | month
@@ -52,6 +53,7 @@ const state = {
 };
 
 let trendChart = null;
+let trendChartMode = '';  // 'total' か 'part'。切り替え時はグラフを作り直す
 let breakdownChart = null;
 
 /* ==========================================================
@@ -145,6 +147,12 @@ function afterLoad() {
     ? '集計 ' + state.updatedAt
     : '表示 ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
   renderEquipmentOptions();
+  // 前回選んでいた推移の表示（全体／品番別）を戻す
+  const savedMode = loadSettings().trendMode;
+  state.trendMode = (savedMode === 'part') ? 'part' : 'total';
+  document.querySelectorAll('[data-trend]').forEach(b => {
+    b.classList.toggle('on', b.getAttribute('data-trend') === state.trendMode);
+  });
   render();
 }
 
@@ -372,6 +380,7 @@ function render() {
   safely('補助指標', function () { renderSub(cur, prev); });
   safely('推移グラフ', function () { renderTrend(rows); });
   safely('時間の内訳', function () { renderBreakdown(cur); });
+  safely('品番別の比較', function () { renderPartTable(rows); });
   safely('設備別の比較', function () { renderEquipmentTable(); });
   safely('気になる点', function () { renderTopLists(rows); });
 }
@@ -381,9 +390,62 @@ function safely(name, fn) {
   catch (e) { console.error('[' + name + '] の表示に失敗しました:', e); }
 }
 
-function safely(name, fn) {
-  try { fn(); }
-  catch (e) { console.error('[' + name + '] の表示に失敗しました:', e); }
+/* ==========================================================
+   品番別の集計
+   ========================================================== */
+
+// 期間内に実績のある品番を、生産数の多い順に並べて集計する
+function partStats(rows) {
+  const names = {};
+  rows.forEach(r => { Object.keys(r.parts || {}).forEach(p => { names[p] = true; }); });
+  return Object.keys(names)
+    .map(name => ({ name: name, a: agg(rows, name) }))
+    .filter(x => x.a.production > 0 || x.a.defects > 0)
+    .sort((x, y) => y.a.production - x.a.production);
+}
+
+/**
+ * 品番別の比較表。
+ * 時間あたり生産数・実績SPMの分母は、その品番の「稼働＋段取り・調整＋異常停止」。
+ * 休憩時間と計画停止はどの品番の分か分けられないため、ここには入らない。
+ */
+function renderPartTable(rows) {
+  const tbody = document.getElementById('part-table');
+  const countEl = document.getElementById('part-table-count');
+  if (!tbody) return;
+  const list = partStats(rows);
+  if (countEl) countEl.innerText = list.length ? list.length + '品番' : '';
+  if (list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" class="p-4 text-center text-slate-500">品番ごとの実績がありません</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(x => {
+    const a = x.a;
+    const on = state.part === x.name;
+    return `<tr class="row-hover cursor-pointer${on ? ' bg-emerald-50' : ''}" onclick="selectPart('${escapeAttr(x.name)}')">
+      <td class="p-2 font-bold ${on ? 'text-emerald-700' : 'text-sky-700'}">${escapeHtml(x.name)}</td>
+      <td class="p-2 text-right num text-slate-900 font-bold">${fmtInt(a.production)}</td>
+      <td class="p-2 text-right num text-purple-700 font-bold">${a.perHour == null ? '—' : fmtInt(a.perHour)}</td>
+      <td class="p-2 text-right num text-slate-700">${fmt1(a.actualSpm)}</td>
+      <td class="p-2 text-right num text-slate-400">${fmt1(a.baseSpm)}</td>
+      <td class="p-2 text-right num">${a.performance == null ? '—' : fmtPct(a.performance) + '%'}</td>
+      <td class="p-2 text-right num">${a.goodRate == null ? '—' : fmtPct(a.goodRate) + '%'}</td>
+      <td class="p-2 text-right num ${a.defects > 0 ? 'text-rose-600 font-bold' : 'text-slate-400'}">${fmtInt(a.defects)}</td>
+      <td class="p-2 text-right num text-slate-500">${fmtHm(a.loadSec)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// 表の行をタップしたとき。同じ品番をもう一度押すと絞り込みを解除する
+function selectPart(name) {
+  state.part = (state.part === name) ? '' : name;
+  const input = document.getElementById('part-input');
+  if (input) input.value = state.part;
+  render();
+}
+
+function escapeAttr(s) {
+  return escapeHtml(s).replace(/'/g, '&#39;');
 }
 
 function renderKpi(cur, prev) {
@@ -465,6 +527,19 @@ function renderSub(cur, prev) {
     </div>`).join('');
 }
 
+// 品番別の積み上げに使う色。7品番目以降は「その他」にまとめる
+const PART_COLORS = ['#1d68c9', '#7c3aed', '#059669', '#d97706', '#e11d48', '#0891b2', '#94a3b8'];
+const TREND_PART_MAX = 6;
+
+function setTrendMode(mode) {
+  state.trendMode = mode;
+  saveSettings({ trendMode: mode });
+  document.querySelectorAll('[data-trend]').forEach(b => {
+    b.classList.toggle('on', b.getAttribute('data-trend') === mode);
+  });
+  render();
+}
+
 function renderTrend(rows) {
   const buckets = {};
   rows.forEach(r => {
@@ -473,6 +548,11 @@ function renderTrend(rows) {
   });
   const keys = Object.keys(buckets).sort();
   const labels = keys.map(bucketLabel);
+  if (state.trendMode === 'part') { renderTrendByPart(keys, labels, buckets, rows); return; }
+  const note = document.getElementById('trend-note');
+  if (note) note.classList.add('hidden');
+  if (trendChart && trendChartMode !== 'total') { trendChart.destroy(); trendChart = null; }
+  trendChartMode = 'total';
   const stats = keys.map(k => agg(buckets[k], state.part));
   const production = stats.map(a => a.production);
   const perHour = stats.map(a => a.perHour == null ? null : Math.round(a.perHour));
@@ -503,6 +583,67 @@ function renderTrend(rows) {
       y2: { display: false, beginAtZero: true },
     },
   };
+  if (trendChart) { trendChart.data = data; trendChart.options = options; trendChart.update(); }
+  else trendChart = new Chart(document.getElementById('trend-chart'), { type: 'bar', data, options });
+}
+
+/**
+ * 品番別の推移。どの日にどの品番をどれだけ作ったかを積み上げ棒で見る。
+ * 品番が多いときは、生産数の多い上位6品番だけを色分けし、残りは「その他」にまとめる。
+ */
+function renderTrendByPart(keys, labels, buckets, rows) {
+  const ranked = partStats(rows).map(x => x.name);
+  const shown = state.part ? [state.part] : ranked.slice(0, TREND_PART_MAX);
+  const rest = state.part ? [] : ranked.slice(TREND_PART_MAX);
+
+  const sumPart = (rowsOfBucket, name) => rowsOfBucket.reduce(
+    (s, r) => s + num(((r.parts || {})[name] || {}).production), 0);
+
+  const datasets = shown.map((name, i) => ({
+    label: name,
+    data: keys.map(k => sumPart(buckets[k], name)),
+    backgroundColor: PART_COLORS[i % PART_COLORS.length],
+    borderRadius: 2, stack: 'p',
+  }));
+  if (rest.length) {
+    datasets.push({
+      label: 'その他 ' + rest.length + '品番',
+      data: keys.map(k => rest.reduce((s, name) => s + sumPart(buckets[k], name), 0)),
+      backgroundColor: '#cbd5e1', borderRadius: 2, stack: 'p',
+    });
+  }
+
+  const data = { labels, datasets };
+  const options = {
+    responsive: true, maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { labels: { color: '#475569', boxWidth: 10, font: { size: 10 } } },
+      tooltip: {
+        callbacks: {
+          label: c => `${c.dataset.label}: ${fmtInt(c.parsed.y)} pcs`,
+          footer: items => '合計 ' + fmtInt(items.reduce((s, i) => s + num(i.parsed.y), 0)) + ' pcs',
+        },
+      },
+    },
+    scales: {
+      x: { stacked: true, ticks: { color: '#64748b', font: { size: 10 }, maxRotation: 0, autoSkipPadding: 12 }, grid: { color: '#e7eaf0' } },
+      y: { stacked: true, beginAtZero: true, ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: '#e7eaf0' }, title: { display: true, text: '生産数 (pcs)', color: '#64748b', font: { size: 10 } } },
+    },
+  };
+
+  const note = document.getElementById('trend-note');
+  if (note) {
+    note.classList.remove('hidden');
+    note.innerText = state.part
+      ? '品番「' + state.part + '」で絞り込み中のため、この品番だけを表示しています。'
+      : (rest.length
+          ? '生産数の多い上位' + TREND_PART_MAX + '品番を色分けし、残り' + rest.length + '品番は「その他」にまとめています。'
+          : '期間内に実績のある品番をすべて色分けしています。');
+  }
+
+  if (trendChart && trendChartMode !== 'part') { trendChart.destroy(); trendChart = null; }
+  trendChartMode = 'part';
   if (trendChart) { trendChart.data = data; trendChart.options = options; trendChart.update(); }
   else trendChart = new Chart(document.getElementById('trend-chart'), { type: 'bar', data, options });
 }
